@@ -422,3 +422,4 @@ button,input,select{font-family:inherit;color:inherit}
 .mys-hist .hd{width:54px;color:var(--muted);font-size:13px}.mys-hist .hn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mys-hist .hp{font-weight:900}.mys-hist .hp.ok{color:var(--ok-ink)}.mys-hist .hp.bad{color:var(--muted)}
 #mysStart.hashist .mapinfo{display:none}
+.legal-row{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:11px;opacity:.9}.legal-row .legal-link{align-self:auto}

@@ -2123,4 +2123,10 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     })();
   }
   $("name").value = sessName; syncNext(); syncStats(); syncHome();
+  /* Direktlinks von den Lernseiten: index.html#flaggen usw. */
+  (function(){
+    var m = {flaggen: "modeFlags", hauptstaedte: "modeCap", einwohner: "modePop", duell: "modeDuel", karte: "modeMap", laender: "modeTq", kette: "modeKq", mystery: "modeMys"};
+    var h = (location.hash || "").slice(1), el = m[h] && $(m[h]);
+    if (el){try{history.replaceState(null, "", location.pathname)}catch(e){} el.click()}
+  })();
 })();
