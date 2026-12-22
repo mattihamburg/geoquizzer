@@ -4,6 +4,14 @@ var EN = GEO_EN;
 function _n(x){var v = _t(x); return LANG === "en" ? v.toLowerCase() : v}
 function _t(x){return LANG === "en" && Object.prototype.hasOwnProperty.call(EN, x) ? EN[x] : x}
 var FLAGS = GEO_FLAGS;
+FLAGS.forEach(function(f){f.svg = ""});
+function mergeFlagSvg(){
+  if (typeof GEO_SVG === "undefined") return false;
+  FLAGS.forEach(function(f){f.svg = GEO_SVG[f.code] || ""});
+  return true;
+}
+mergeFlagSvg();
+document.addEventListener("flagsvg", mergeFlagSvg);
 if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f.ce});
 (function(){
   var DB_URL = "https://flaggenquiz-62e39-default-rtdb.europe-west1.firebasedatabase.app/"; /* Firebase-Realtime-Database-URL, leer = nur lokale Liste */
@@ -2122,6 +2130,16 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       var md = document.querySelector('meta[name=description]'); if (md) md.setAttribute("content", "Free geography quiz in your browser: flags, capitals, countries on the map, country duel and the daily Mystery Country. No sign-up, works on mobile.");
     })();
   }
+  /* Flaggen-Grafiken kommen als eigene Datei nach: Kacheln, die sie brauchen, warten kurz, falls sie noch fehlen. */
+  ["modeFlags", "modeCap", "modePop", "modeDuel", "modeMys"].forEach(function(id){
+    var el = $(id);
+    el.addEventListener("click", function(e){
+      if (typeof GEO_SVG !== "undefined") return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      el.style.opacity = ".6";
+      document.addEventListener("flagsvg", function(){el.style.opacity = ""; el.click()}, {once: true});
+    }, true);
+  });
   $("name").value = sessName; syncNext(); syncStats(); syncHome();
   /* Direktlinks von den Lernseiten: index.html#flaggen usw. */
   (function(){

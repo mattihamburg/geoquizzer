@@ -5,7 +5,7 @@ Statische Seite für GitHub Pages, ohne Build-Schritt.
 - `index.html` – Seitenstruktur (HTML)
 - `style.css` – Aussehen
 - `app.js` – App-Logik (alle Quizze)
-- `daten/` – Daten: `flaggen.js` (Länder und Flaggen), `karte.js` (Weltkarte, Nachbarländer), `duell.js` (Duell-Werte), `en.js` (Übersetzungen)
+- `daten/` – Daten: `flaggen.js` (Länderdaten), `flaggen-svg.js` (Flaggen-Grafiken, werden im Hintergrund nachgeladen), `karte.js` (Weltkarte, Nachbarländer), `duell.js` (Duell-Werte), `en.js` (Übersetzungen)
 - `impressum.html` – Impressum und Datenschutz
 - `robots.txt`, `sitemap.xml`, `og.png`, Icons – für Suchmaschinen und Vorschaubilder
 
