@@ -1168,10 +1168,12 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       if (h > MAPD.H){h = MAPD.H; w = h * asp}
       mq.vb = {x: Math.max(0, Math.min(MAPD.W - w, cx - w / 2)), y: Math.max(0, Math.min(MAPD.H - h, cy - h / 2)), w: w, h: h};
     }
+    mq.vb0 = {x: mq.vb.x, y: mq.vb.y, w: mq.vb.w, h: mq.vb.h};
     mqView("mqPlay"); mqQ();
   }
   function mqQ(){
     var f = mq.q[mq.i]; mq.done = false;
+    if (mq.vb0) mq.vb = {x: mq.vb0.x, y: mq.vb0.y, w: mq.vb0.w, h: mq.vb0.h}; /* Karte pro Frage wieder auf die Startansicht */
     $("mqSvg").querySelectorAll(".mqok,.mqbad").forEach(function(e){e.classList.remove("mqok"); e.classList.remove("mqbad")});
     mqApplyVB();
     $("mqQn").textContent = _t("Frage ") + (mq.i + 1) + "/" + mq.q.length;
