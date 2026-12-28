@@ -1257,7 +1257,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
 
 
   /* ===== Länder-Quiz: Namen aufschreiben ===== */
-  var TQLIMIT = 180000, KEYTQ = "flaggen-tq", tq = {reg: 0, t: [], found: {}, vb: null, asp: 2.5, built: false, t0: 0, tick: 0, over: false};
+  var KEYTQ = "flaggen-tq", tq = {reg: 0, t: [], found: {}, vb: null, asp: 2.5, built: false, t0: 0, tick: 0, over: false};
   function tqStats(){var o = objGet(KEYTQ); if (!o.best) o.best = {}; return o}
   function tqNorm(x){
     return x.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss")
@@ -1395,10 +1395,8 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     tqApplyVB(); tqCount();
     tq.t0 = Date.now(); clearInterval(tq.tick);
     tq.tick = setInterval(function(){
-      var left = TQLIMIT - (Date.now() - tq.t0);
-      if (left <= 0){tqFinish(); return}
-      $("tqTime").textContent = tqFmt(left); $("tqTime").classList.toggle("low", left <= 30000);
-    }, 250); $("tqTime").textContent = tqFmt(TQLIMIT); $("tqTime").classList.remove("low");
+      $("tqTime").textContent = tqFmt(Date.now() - tq.t0);
+    }, 250); $("tqTime").textContent = "0:00"; $("tqTime").classList.remove("low");
     tqView("tqPlay");
   }
   function tqCount(){$("tqCnt").textContent = Object.keys(tq.found).length + "/" + tq.t.length + _t(" gefunden")}
@@ -1439,7 +1437,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function tqFinish(){
     if (tq.over) return;
     tq.over = true; clearInterval(tq.tick);
-    var n = Object.keys(tq.found).length, S = tqStats(), el = Math.min(Date.now() - tq.t0, TQLIMIT), all = n === tq.t.length;
+    var n = Object.keys(tq.found).length, S = tqStats(), el = Date.now() - tq.t0, all = n === tq.t.length;
     S.games = (S.games || 0) + 1; S.ok = (S.ok || 0) + n; S.total = (S.total || 0) + tq.t.length;
     var prev = S.best[tq.reg]; if (prev == null || n > prev) S.best[tq.reg] = n;
     objSet(KEYTQ, S);
@@ -1447,14 +1445,14 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var tw = loadArr("flaggen-falsch-tq"); tq.t.forEach(function(f){var i = tw.indexOf(f.code); if (tq.found[f.code]){if (i >= 0) tw.splice(i, 1)} else if (i < 0) tw.push(f.code)}); saveArr("flaggen-falsch-tq", tw);
     miss.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.add("tqm")})});
     $("tqRes").textContent = n + "/" + tq.t.length;
-    $("tqResReg").textContent = MAPREG[tq.reg][0]; $("tqResTime").textContent = all ? tqFmt(el) : (el >= TQLIMIT ? _t("Zeit abgelaufen") : tqFmt(el)); $("tqResBest").textContent = S.best[tq.reg] + "/10";
+    $("tqResReg").textContent = MAPREG[tq.reg][0]; $("tqResTime").textContent = tqFmt(el); $("tqResBest").textContent = S.best[tq.reg] + "/10";
     $("tqMissBox").classList.toggle("hidden", miss.length === 0);
     $("tqMiss").innerHTML = "";
     miss.forEach(function(f){var c = document.createElement("span"); c.className = "miss"; c.textContent = f.name; $("tqMiss").appendChild(c)});
     $("tqBoardT").textContent = _t("Rangliste – ") + MAPREG[tq.reg][0];
     var entry2 = null;
     if (n > 0 && !tq.prac){
-      entry2 = {name: sessName, lvl: "T" + tq.reg, n: tq.t.length, score: n, ms: all ? el : TQLIMIT, ts: Date.now()};
+      entry2 = {name: sessName, lvl: "T" + tq.reg, n: tq.t.length, score: n, ms: el, ts: Date.now()};
       var loc = load(); loc.push(entry2); saveArr(KEY, loc.slice(-300));
     }
     tqRows(load(), entry2);
