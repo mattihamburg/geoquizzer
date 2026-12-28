@@ -197,9 +197,13 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       })
       .catch(function(){cb(load(), false)});
   }
+  var postFail = "";
   function postScore(e){
     if (!DB_URL) return Promise.resolve();
-    return fetch(dbBase() + "/scores.json", {method: "POST", body: JSON.stringify(e)}).catch(function(){});
+    postFail = "";
+    return fetch(dbBase() + "/scores.json", {method: "POST", body: JSON.stringify(e)}).then(function(r){
+      if (!r.ok) return r.text().then(function(t){postFail = r.status + " " + String(t).slice(0, 80)});
+    }).catch(function(){postFail = "Netzwerk"});
   }
 
   /* Gelernt / falsch */
@@ -1731,6 +1735,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
           if (me && online && !list.some(function(e){return e.ts === me.ts && e.name === me.name})) list.push(me);
           kqRows(list, me);
           $("kqHint2").textContent = online ? _t("Gemeinsame Rangliste. Gleich viele Punkte? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
+          if (me && postFail) $("kqHint2").textContent = "Speichern fehlgeschlagen: " + postFail;
         });
       });
     }
