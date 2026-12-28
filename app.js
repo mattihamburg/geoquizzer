@@ -42,6 +42,25 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   }
   function saveArr(k, a){try{localStorage.setItem(k, JSON.stringify(a))}catch(e){}}
   function load(){return loadArr(KEY)}
+  /* Besucherzähler (GoatCounter): zählt Start und Ende eines Quiz, ohne Namen oder Punkte */
+  var ZQ = {flags: ["flaggen", "Flaggen-Quiz"], cap: ["hauptstaedte", "Hauptstadt-Quiz"], pop: ["einwohner", "Einwohner-Quiz"], duel: ["vergleich", "Vergleichs-Quiz"],
+    mq: ["karte", "Karten-Quiz"], tq: ["laender", "Länder-Quiz"], kq: ["kette", "Länder-Kette"], rg: ["ranking", "Länder-Ranking"],
+    mys: ["mystery", "Mystery-Land"], mysUeb: ["mystery-ueben", "Mystery-Land (Üben)"]};
+  var zWarte = [];
+  function zaehle(quiz, ende){
+    var q = ZQ[quiz], e = {path: "quiz/" + q[0] + (ende ? "/ende" : "/start"), title: q[1] + (ende ? " beendet" : " gestartet"), event: true, referrer: ""};
+    try{
+      if (window.goatcounter && window.goatcounter.count) window.goatcounter.count(e);
+      else if (zWarte.length < 20) zWarte.push(e);
+    }catch(x){}
+  }
+  (function(){
+    var s = document.querySelector("script[data-goatcounter]");
+    if (s) s.addEventListener("load", function(){
+      try{zWarte.splice(0).forEach(function(e){window.goatcounter.count(e)})}catch(x){}
+    });
+  })();
+
   var MODE = "flags"; /* "flags" = Flaggen-Quiz, "cap" = Hauptstadt-Quiz, "pop" = Einwohner-Quiz */
   function eligOf(m){return m === "duel" ? FLAGS : m === "cap" ? FLAGS.filter(function(f){return f.cap}) : m === "pop" ? FLAGS.filter(function(f){return f.pop}) : FLAGS}
   function elig(){return eligOf(MODE)}
@@ -424,7 +443,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       tick = setInterval(function(){
         if (!state.locked) $("timer").textContent = fmt(state.acc + Date.now() - state.qStart, false);
       }, 250);
-      show("quiz"); ask(); return;
+      show("quiz"); ask(); zaehle(MODE); return;
     }
     var all = contFlags(cont);
     var pref = tierPool(cont, lvl);
@@ -443,7 +462,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       if (!state.locked) $("timer").textContent = fmt(state.acc + Date.now() - state.qStart, false);
     }, 250);
     show("quiz");
-    ask();
+    ask(); zaehle(MODE);
   }
   $("go").addEventListener("click", begin);
 
@@ -552,6 +571,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     /* Abbruch: Rest zählt als nicht gelöst, pro offene Frage 10 s Zeitstrafe */
     if (early) state.acc += (ROUNDS - state.results.length) * 10000;
     state.ms = state.acc;
+    if (!early) zaehle(MODE, true);
     entry = {name: state.name, lvl: state.key, n: ROUNDS, score: state.score, ms: state.ms, ts: Date.now()};
     var all = load(); all.push(entry); saveArr(KEY, all);
     if (MODE !== "duel") checkRound(); else duelRound(early);
@@ -1158,7 +1178,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function mqStart(){
     var nm = $("mqName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
     sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
-    mq.t0 = Date.now();
+    mq.t0 = Date.now(); if (!mq.prac) zaehle("mq");
     mq.q = shuf(mq.prac ? mqPool(0).filter(function(f){return loadArr("flaggen-falsch-mq").indexOf(f.code) >= 0}) : mqPool(mq.reg)).slice(0, 10); mq.i = 0; mq.ok = 0; mq.wrong = [];
     var bw = Math.min(window.innerWidth, 430) - 40, asp = Math.max(.7, Math.min(1.7, bw / Math.max(220, window.innerHeight - 380)));
     if (mq.reg === 0) asp = Math.max(asp, 1.0);
@@ -1211,6 +1231,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     clearTimeout(mq.adv); mq.adv = setTimeout(function(){if (mq.done && !$("mqPlay").classList.contains("hidden")) $("mqNext").click()}, c === f.code ? 900 : 1800);
   }
   function mqEnd(){
+    if (!mq.prac) zaehle("mq", true);
     var S = mqStats(), n = mq.q.length;
     S.games = (S.games || 0) + 1; S.ok = (S.ok || 0) + mq.ok; S.total = (S.total || 0) + n;
     var prev = S.best[mq.reg]; if (prev == null || mq.ok > prev) S.best[mq.reg] = mq.ok;
@@ -1397,7 +1418,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     tq.t.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.add("tqt")})});
     $("tqFound").innerHTML = ""; $("tqIn").value = ""; $("tqFb").textContent = ""; $("tqFb").className = "mqfb";
     tqApplyVB(); tqCount();
-    tq.t0 = Date.now(); clearInterval(tq.tick);
+    tq.t0 = Date.now(); clearInterval(tq.tick); if (!tq.prac) zaehle("tq");
     tq.tick = setInterval(function(){
       $("tqTime").textContent = tqFmt(Date.now() - tq.t0);
     }, 250); $("tqTime").textContent = "0:00"; $("tqTime").classList.remove("low");
@@ -1441,6 +1462,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function tqFinish(){
     if (tq.over) return;
     tq.over = true; clearInterval(tq.tick);
+    if (!tq.prac) zaehle("tq", true);
     var n = Object.keys(tq.found).length, S = tqStats(), el = Date.now() - tq.t0, all = n === tq.t.length;
     S.games = (S.games || 0) + 1; S.ok = (S.ok || 0) + n; S.total = (S.total || 0) + tq.t.length;
     var prev = S.best[tq.reg]; if (prev == null || n > prev) S.best[tq.reg] = n;
@@ -1622,6 +1644,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     for (var n = 0; n < KQN; n++){var c = kqPick(list, used); if (!c) break; used[c.s] = 1; used[c.t] = 1; ch.push(c)}
     if (!ch.length) return;
     kq.chains = ch; kq.i = 0; kq.results = [];
+    zaehle("kq");
     var asp = qAsp(kq.reg === 0, 600);
     kq.asp = asp; $("kqSvg").style.aspectRatio = String(asp);
     if (kq.reg === 0){var ww = MAPD.H * asp; kq.vb = {x: ((mp(10, 0)[0] - ww / 2) % MAPD.W + MAPD.W) % MAPD.W, y: 0, w: ww, h: MAPD.H}}
@@ -1706,6 +1729,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     }
   }
   function kqEnd(){
+    zaehle("kq", true);
     var tot = kq.results.reduce(function(a, r){return a + r.pts}, 0), S = kqStats(), k = kqKey();
     S.games = (S.games || 0) + 1; S.chains = (S.chains || 0) + kq.results.length; S.pts = (S.pts || 0) + tot;
     var prev = S.best[k]; if (prev == null || tot > prev) S.best[k] = tot;
@@ -1960,6 +1984,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (meIdx >= MAXROWS){var g = document.createElement("li"); g.className = "gap"; g.textContent = "…"; ol.appendChild(g); ol.appendChild(row(meIdx))}
   }
   function rgEnd(){
+    zaehle("rg", true);
     var S = rgStats(), key = String(rg.diff), tot = rg.score, ms = Date.now() - rg.t0;
     S.games = (S.games || 0) + 1; S.pts = (S.pts || 0) + tot;
     var prev = S.best[key]; if (prev == null || tot > prev) S.best[key] = tot;
@@ -2012,7 +2037,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var nm = $("rgName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
     sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
     rg.cats = shuf(DCATS.map(function(x){return x[0]})).slice(0, RGN); rg.i = 0; rg.score = 0; rg.res = []; rg.t0 = Date.now();
-    rgView("rgPlay"); rgRound();
+    rgView("rgPlay"); rgRound(); zaehle("rg");
   }
   document.addEventListener("flagsvg", function(){if (rg.cur && $("rgScreen").dataset.v === "rgPlay") rgPaint()});
   $("modeRg").addEventListener("click", rgOpen);
@@ -2088,7 +2113,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     mys.daily = daily; mys.stage = 1; mys.wrong = []; mys.tried = {}; mys.done = false; mys.t0 = Date.now(); mys.res = null;
     mysOutline($("mysOl"), $("mysOlP"), mys.t.code);
     $("mysIn").value = ""; $("mysFb").textContent = ""; $("mysSug").innerHTML = "";
-    mysRender(); mysView("mysPlay");
+    mysRender(); mysView("mysPlay"); zaehle(daily ? "mys" : "mysUeb");
   }
   var MYS_LOCK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
   function mysRender(){
@@ -2104,6 +2129,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function mysPoints(){return Math.max(0, 500 - 100 * (mys.stage - 1) - 20 * mys.wrong.length)}
   function mysFinish(won){
     if (mys.done) return; mys.done = true;
+    zaehle(mys.daily ? "mys" : "mysUeb", true);
     var pts = won ? mysPoints() : 0, res = {pts: pts, st: mys.stage, wr: mys.wrong.length, won: won, ms: Date.now() - mys.t0, code: mys.t.code};
     mys.res = res;
     if (mys.daily){
@@ -2325,6 +2351,6 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   (function(){
     var m = {flaggen: "modeFlags", hauptstaedte: "modeCap", einwohner: "modePop", duell: "modeDuel", karte: "modeMap", laender: "modeTq", kette: "modeKq", rangliste: "modeRg", mystery: "modeMys"};
     var h = (location.hash || "").slice(1), el = m[h] && $(m[h]);
-    if (el){try{history.replaceState(null, "", location.pathname)}catch(e){} el.click()}
+    if (el){try{history.replaceState(null, "", location.pathname + location.search)}catch(e){} el.click()}
   })();
 })();
