@@ -1845,11 +1845,11 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     {label: "Ländergrenzen", opts: function(){return [[0, _t("Sichtbar")], [1, _t("Ausgeblendet")]]}, cur: function(){return kq.nob ? 1 : 0}}
   ], key: function(v){return "K" + v[0] + v[1] + (v[2] === "1" ? "n" : "")}});
 
-  var FLOW_RG = gFlow("rg", {title: "Ranglisten-Quiz", pts: true, filters: [
+  var FLOW_RG = gFlow("rg", {title: "Länder-Ranking", pts: true, filters: [
     {label: "Schwierigkeit", opts: function(){return [[1, _t("Leicht")], [2, _t("Mittel")], [3, _t("Schwer")]]}, cur: function(){return rg.diff}}
   ], key: function(v){return "R" + v[0]}});
 
-  /* ===== Ranglisten-Quiz: fünf Länder sortieren ===== */
+  /* ===== Länder-Ranking: fünf Länder sortieren ===== */
   var KEYRG = "flaggen-rg", RGN = 5, RGMAX = 30;
   var rg = {diff: 1, cats: [], i: 0, cur: null, slots: [], checked: false, score: 0, res: [], t0: 0, built: false, started: false};
   try{var rgd = +localStorage.getItem("flaggen-rgdiff"); if (rgd >= 1 && rgd <= 3) rg.diff = rgd}catch(e){}
@@ -2248,7 +2248,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var MY = mysStats();
     box.appendChild(statCard(_t("Mystery-Land"), [[_t("Tage gespielt"), MY.games || 0], [_t("Gelöst"), MY.solved || 0], [_t("Schnitt pro Tag"), MY.games ? Math.round(MY.pts / MY.games) + "/500" : "–"]]));
     var RG = rgStats(), rgb = Object.keys(RG.best).map(function(x){return RG.best[x]});
-    box.appendChild(statCard(_t("Ranglisten-Quiz"), [[_t("Spiele gespielt"), RG.games || 0], [_t("Schnitt pro Spiel"), RG.games ? Math.round(RG.pts / RG.games) + "/" + RGMAX : "–"], [_t("Beste Runde"), rgb.length ? Math.max.apply(null, rgb) + "/" + RGMAX : "–"]]));
+    box.appendChild(statCard(_t("Länder-Ranking"), [[_t("Spiele gespielt"), RG.games || 0], [_t("Schnitt pro Spiel"), RG.games ? Math.round(RG.pts / RG.games) + "/" + RGMAX : "–"], [_t("Beste Runde"), rgb.length ? Math.max.apply(null, rgb) + "/" + RGMAX : "–"]]));
     box.appendChild(statCard(_t("Länder-Kette"), [[_t("Runden gespielt"), K.games || 0], [_t("Schnitt pro Kette"), K.chains ? Math.round(K.pts / K.chains) + "/100" : "–"], [_t("Beste Runde"), kb]]));
     box.appendChild(statCard(_t("Karten-Quiz"), [[_t("Runden gespielt"), M.games || 0], [_t("Trefferquote"), M.total ? Math.round(M.ok / M.total * 100) + " %" : "–"], [_t("Beste Runden"), bests || "–"]]));
   }
