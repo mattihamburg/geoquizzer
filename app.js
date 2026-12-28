@@ -1900,7 +1900,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
           } else b.appendChild(nm);
           b.setAttribute("aria-label", rgNameOf(f) + ", " + _t("Platz ") + (k + 1));
         } else {
-          var ph = document.createElement("span"); ph.className = "nm"; ph.textContent = k === 0 ? d[0] : k === RGN - 1 ? d[1] : "";
+          var ph = document.createElement("span"); ph.className = "nm"; ph.textContent = k === 0 ? d[1] : k === RGN - 1 ? d[0] : "";
           if (k === 0 || k === RGN - 1) ph.style.fontWeight = "700"; b.appendChild(ph);
         }
         b.addEventListener("click", function(){
@@ -1922,11 +1922,11 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     });
   }
   function rgRound(){
-    var c = rg.cats[rg.i], list = rgPick(c, rg.diff), pool = shuf(list);
+    var c = rg.cats[rg.i], list = rgPick(c, rg.diff).reverse(), pool = shuf(list);
     for (var t = 0; t < 10 && pool.every(function(f, k){return f === list[k]}); t++) pool = shuf(list);
     rg.cur = {c: c, list: list, pool: pool}; rg.slots = [null, null, null, null, null]; rg.checked = false;
     $("rgCnt").textContent = _t("Runde ") + (rg.i + 1) + "/" + RGN; $("rgPts").textContent = rg.score + " " + _t("Punkte");
-    var d = rgDir(c); $("rgDir").textContent = _t("Von ") + d[0] + _t(" nach ") + d[1]; $("rgCat").textContent = dcat(c)[3];
+    var d = rgDir(c); $("rgDir").textContent = _t("Von ") + d[1] + _t(" nach ") + d[0]; $("rgCat").textContent = dcat(c)[3];
     $("rgFb").textContent = ""; $("rgFb").className = "mqfb";
     $("rgCheck").classList.remove("hidden"); $("rgNext").classList.add("hidden");
     rgPaint();
