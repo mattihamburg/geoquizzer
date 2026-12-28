@@ -11,4 +11,4 @@ Statische Seite für GitHub Pages, ohne Build-Schritt.
 
 Hinweis: Die Dateien werden mit `?v=…` eingebunden. Nach einer Änderung an einer Datei die Nummer in `index.html` ändern, damit Browser die neue Version laden.
 
-Der Stand vor der Aufteilung (alles in einer Datei) liegt im Branch `alt-einzeldatei`.
+Der Stand vor der Aufteilung (alles in einer Datei) liegt im Commit `92b5682`.
