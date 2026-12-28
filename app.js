@@ -180,7 +180,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     return a.slice().sort(function(x, y){return (y.score - x.score) || (x.ms - y.ms) || (x.ts - y.ts)});
   }
   function show(id){
-    ["home","start","setup","quiz","end","wrongs","boardScreen","pend","achScreen","mapScreen","mqScreen","tqScreen","statScreen","settingsScreen","kqScreen","mysScreen"].forEach(function(s){$(s).classList.toggle("hidden", s !== id)});
+    ["home","start","setup","quiz","end","wrongs","boardScreen","pend","achScreen","mapScreen","mqScreen","tqScreen","statScreen","settingsScreen","kqScreen","rgScreen","mysScreen"].forEach(function(s){$(s).classList.toggle("hidden", s !== id)});
     window.scrollTo(0, 0);
   }
 
@@ -1845,6 +1845,179 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     {label: "Ländergrenzen", opts: function(){return [[0, _t("Sichtbar")], [1, _t("Ausgeblendet")]]}, cur: function(){return kq.nob ? 1 : 0}}
   ], key: function(v){return "K" + v[0] + v[1] + (v[2] === "1" ? "n" : "")}});
 
+  var FLOW_RG = gFlow("rg", {title: "Ranglisten-Quiz", pts: true, filters: [
+    {label: "Schwierigkeit", opts: function(){return [[1, _t("Leicht")], [2, _t("Mittel")], [3, _t("Schwer")]]}, cur: function(){return rg.diff}}
+  ], key: function(v){return "R" + v[0]}});
+
+  /* ===== Ranglisten-Quiz: fünf Länder sortieren ===== */
+  var KEYRG = "flaggen-rg", RGN = 5, RGMAX = 30;
+  var rg = {diff: 1, cats: [], i: 0, cur: null, slots: [], checked: false, score: 0, res: [], t0: 0, built: false, started: false};
+  try{var rgd = +localStorage.getItem("flaggen-rgdiff"); if (rgd >= 1 && rgd <= 3) rg.diff = rgd}catch(e){}
+  function rgStats(){var o = objGet(KEYRG); if (!o.best) o.best = {}; return o}
+  function rgDiffName(d){return _t(["", "Leicht", "Mittel", "Schwer"][d])}
+  function rgDir(c){
+    return {h: [_t("niedrig"), _t("hoch")], f: [_t("klein"), _t("groß")], e: [_t("wenig"), _t("viel")], w: [_t("arm"), _t("reich")], n: [_t("weiter südlich"), _t("weiter nördlich")]}[c];
+  }
+  function rgFmt(v, c){return c === "e" ? fmtPop(v) : fmtDuel(v, c)}
+  function rgGapOk(a, b, c, d){
+    if (c === "n") return b - a >= [0, 15, 6, 1.5][d];
+    var r = c === "h" && d === 1 ? 2 : [0, 3, 1.6, 1.15][d];
+    if (c === "h" && b - a < [0, 150, 60, 30][d]) return false;
+    return a > 0 ? b / a >= r : b > 0;
+  }
+  function rgPick(c, d){
+    var pool = FLAGS.filter(function(f){return dval(f, c) != null}).sort(function(x, y){return dval(x, c) - dval(y, c)});
+    for (var t = 0; t < 800; t++){
+      var pick = [pool[Math.floor(Math.random() * pool.length * .55)]], ok = true;
+      for (var k = 1; k < RGN && ok; k++){
+        var prev = dval(pick[k - 1], c), cand = pool.filter(function(f){return rgGapOk(prev, dval(f, c), c, d)});
+        if (!cand.length){ok = false; break}
+        pick.push(cand[Math.floor(Math.random() * Math.max(3, Math.ceil(cand.length * .4)))] || cand[0]);
+      }
+      if (ok && pick.every(function(f){return f})) return pick;
+    }
+    return shuf(pool).slice(0, RGN).sort(function(x, y){return dval(x, c) - dval(y, c)});
+  }
+  function rgFlagImg(f){
+    var i = document.createElement("img"); i.className = "rgf"; i.alt = ""; if (f.svg) i.src = src(f); return i;
+  }
+  function rgNameOf(f){return f.name}
+  function rgPaint(){
+    var cur = rg.cur, sl = $("rgSlots"), pl = $("rgPool"); sl.innerHTML = ""; pl.innerHTML = "";
+    var d = rgDir(cur.c);
+    for (var k = 0; k < RGN; k++){
+      (function(k){
+        var f = rg.slots[k], b = document.createElement("button"); b.type = "button"; b.className = "rgs" + (f ? " full" : "");
+        var n = document.createElement("span"); n.className = "nr"; n.textContent = k + 1; b.appendChild(n);
+        if (f){
+          b.appendChild(rgFlagImg(f));
+          var nm = document.createElement("span"); nm.className = "nm"; var t = document.createElement("span"); t.textContent = rgNameOf(f); nm.appendChild(t);
+          if (rg.checked){
+            var right = cur.list[k] === f; b.classList.add(right ? "ok" : "no");
+            if (!right){var sm = document.createElement("small"); sm.textContent = _t("gehört auf Platz ") + (cur.list.indexOf(f) + 1); nm.appendChild(sm)}
+            b.appendChild(nm);
+            var v = document.createElement("span"); v.className = "vl"; v.textContent = rgFmt(dval(f, cur.c), cur.c); b.appendChild(v);
+          } else b.appendChild(nm);
+          b.setAttribute("aria-label", rgNameOf(f) + ", " + _t("Platz ") + (k + 1));
+        } else {
+          var ph = document.createElement("span"); ph.className = "nm"; ph.textContent = k === 0 ? d[0] : k === RGN - 1 ? d[1] : "";
+          if (k === 0 || k === RGN - 1) ph.style.fontWeight = "700"; b.appendChild(ph);
+        }
+        b.addEventListener("click", function(){
+          if (rg.checked || !rg.slots[k]) return;
+          rg.slots[k] = null; $("rgFb").textContent = ""; rgPaint();
+        });
+        sl.appendChild(b);
+      })(k);
+    }
+    if (!rg.checked) cur.pool.forEach(function(f){
+      if (rg.slots.indexOf(f) >= 0) return;
+      var b = document.createElement("button"); b.type = "button"; b.className = "rgc";
+      b.appendChild(rgFlagImg(f)); var t = document.createElement("span"); t.textContent = rgNameOf(f); b.appendChild(t);
+      b.addEventListener("click", function(){
+        var e = rg.slots.indexOf(null); if (e < 0 || rg.checked) return;
+        rg.slots[e] = f; $("rgFb").textContent = ""; rgPaint();
+      });
+      pl.appendChild(b);
+    });
+  }
+  function rgRound(){
+    var c = rg.cats[rg.i], list = rgPick(c, rg.diff), pool = shuf(list);
+    for (var t = 0; t < 10 && pool.every(function(f, k){return f === list[k]}); t++) pool = shuf(list);
+    rg.cur = {c: c, list: list, pool: pool}; rg.slots = [null, null, null, null, null]; rg.checked = false;
+    $("rgCnt").textContent = _t("Runde ") + (rg.i + 1) + "/" + RGN; $("rgPts").textContent = rg.score + " " + _t("Punkte");
+    var d = rgDir(c); $("rgDir").textContent = _t("Von ") + d[0] + _t(" nach ") + d[1]; $("rgCat").textContent = dcat(c)[3];
+    $("rgFb").textContent = ""; $("rgFb").className = "mqfb";
+    $("rgCheck").classList.remove("hidden"); $("rgNext").classList.add("hidden");
+    rgPaint();
+  }
+  function rgCheck(){
+    if (rg.checked) return;
+    if (rg.slots.indexOf(null) >= 0){$("rgFb").textContent = _t("Setze erst alle 5 Länder."); $("rgFb").className = "mqfb bad"; return}
+    touchStreak();
+    var cur = rg.cur, ok = 0;
+    for (var k = 0; k < RGN; k++) if (rg.slots[k] === cur.list[k]) ok++;
+    var pts = ok + (ok === RGN ? 1 : 0); rg.score += pts; rg.res.push({c: cur.c, ok: ok, pts: pts}); rg.checked = true;
+    $("rgPts").textContent = rg.score + " " + _t("Punkte");
+    $("rgFb").textContent = ok === RGN ? _t("Perfekt! +1 Bonus") : ok + "/" + RGN + _t(" richtig"); $("rgFb").className = "mqfb " + (ok >= 3 ? "ok" : "bad");
+    $("rgCheck").classList.add("hidden"); $("rgNext").classList.remove("hidden");
+    $("rgNext").textContent = rg.i >= RGN - 1 ? _t("Ergebnis") : _t("Weiter");
+    rgPaint();
+  }
+  function rgRows(list, me){
+    var ol = $("rgRows"); ol.innerHTML = "";
+    var key = "R" + rg.diff, l = sortBoard(list.filter(function(e){return e.lvl === key}));
+    if (!l.length){var d = document.createElement("li"); d.className = "empty"; d.textContent = _t("Hier ist noch niemand eingetragen."); ol.appendChild(d); return}
+    var meIdx = -1;
+    l.forEach(function(e, i){if (me && e.ts === me.ts && e.name === me.name) meIdx = i});
+    function row(i){var li = rowEl(i + 1, l[i], i === meIdx); li.querySelector(".sc").textContent = l[i].score + " " + _t("P"); return li}
+    l.slice(0, MAXROWS).forEach(function(e, i){ol.appendChild(row(i))});
+    if (meIdx >= MAXROWS){var g = document.createElement("li"); g.className = "gap"; g.textContent = "…"; ol.appendChild(g); ol.appendChild(row(meIdx))}
+  }
+  function rgEnd(){
+    var S = rgStats(), key = String(rg.diff), tot = rg.score, ms = Date.now() - rg.t0;
+    S.games = (S.games || 0) + 1; S.pts = (S.pts || 0) + tot;
+    var prev = S.best[key]; if (prev == null || tot > prev) S.best[key] = tot;
+    objSet(KEYRG, S);
+    $("rgRes").textContent = tot + "/" + RGMAX; $("rgResDiff").textContent = rgDiffName(rg.diff);
+    $("rgResTime").textContent = fmt(ms, true); $("rgResBest").textContent = S.best[key] + "/" + RGMAX;
+    var L = $("rgList"); L.innerHTML = "";
+    rg.res.forEach(function(r){
+      var d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("b");
+      a.textContent = dcat(r.c)[1] + " · " + r.ok + "/" + RGN; b.textContent = r.pts;
+      d.appendChild(a); d.appendChild(b); L.appendChild(d);
+    });
+    $("rgBoardT").textContent = _t("Bestenliste – ") + rgDiffName(rg.diff);
+    var me = null;
+    if (tot > 0){
+      me = {name: sessName, lvl: "R" + rg.diff, n: RGMAX, score: tot, ms: ms, ts: Date.now()};
+      var loc = load(); loc.push(me); saveArr(KEY, loc.slice(-300));
+    }
+    rgRows(load(), me);
+    $("rgHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
+    rgView("rgEnd");
+    if (DB_URL){
+      (me ? postScore(me) : Promise.resolve()).then(function(){
+        fetchBoard(function(list, online){
+          if (me && online && !list.some(function(e){return e.ts === me.ts && e.name === me.name})) list.push(me);
+          rgRows(list, me);
+          $("rgHint").textContent = online ? _t("Gemeinsame Bestenliste. Gleich viele Punkte? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
+        });
+      });
+    }
+  }
+  function rgShowBest(){
+    var b = rgStats().best[rg.diff];
+    $("rgBest").textContent = b == null ? _t("Noch keine Runde auf dieser Stufe") : _t("Beste Runde hier: ") + b + "/" + RGMAX;
+  }
+  function rgView(id){FLOW_RG.view(id)}
+  function rgSetupUI(){
+    var dg = $("rgDiffs"); if (dg.children.length) return;
+    [[1, "Leicht"], [2, "Mittel"], [3, "Schwer"]].forEach(function(d){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = _t(d[1]); b.setAttribute("aria-pressed", String(d[0] === rg.diff));
+      b.addEventListener("click", function(){
+        rg.diff = d[0]; try{localStorage.setItem("flaggen-rgdiff", String(d[0]))}catch(e){}
+        Array.prototype.forEach.call(dg.children, function(x){x.setAttribute("aria-pressed", String(x === b))}); rgShowBest();
+      });
+      dg.appendChild(b);
+    });
+  }
+  function rgOpen(){rgSetupUI(); rgShowBest(); FLOW_RG.open(); show("rgScreen")}
+  function rgStart(){
+    var nm = $("rgName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
+    sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
+    rg.cats = shuf(DCATS.map(function(x){return x[0]})).slice(0, RGN); rg.i = 0; rg.score = 0; rg.res = []; rg.t0 = Date.now();
+    rgView("rgPlay"); rgRound();
+  }
+  document.addEventListener("flagsvg", function(){if (rg.cur && $("rgScreen").dataset.v === "rgPlay") rgPaint()});
+  $("modeRg").addEventListener("click", rgOpen);
+  $("rgGo").addEventListener("click", rgStart);
+  $("rgAgain").addEventListener("click", rgStart);
+  $("rgMenu").addEventListener("click", function(){show("home")});
+  $("rgCheck").addEventListener("click", rgCheck);
+  $("rgNext").addEventListener("click", function(){if (rg.i >= RGN - 1) rgEnd(); else {rg.i++; rgRound()}});
+  $("rgCancel").addEventListener("click", function(){rgView("rgSetup"); rgShowBest()});
+
   /* ===== Mystery-Land ===== */
   var MYS_CAND = ["ae","af","am","ao","ar","at","au","az","ba","bd","be","bf","bg","bj","bo","br","bs","bw","by","ca","cd","cf","cg","ch","ci","cl","cm","cn","co","cr","cu","cz","de","dk","do","dz","ec","ee","eg","er","es","et","fi","ga","gb","ge","gh","gn","gq","gr","gt","gy","hn","hr","hu","id","ie","in","iq","ir","is","it","jo","jp","ke","kg","kh","kp","kr","kz","la","lk","lr","lt","lv","ly","ma","md","mg","ml","mm","mn","mr","mw","mx","my","mz","na","ne","ng","ni","nl","no","np","om","pa","pe","pg","ph","pk","pl","pt","py","ro","rs","sa","sb","sd","se","sk","sl","sn","so","sr","ss","sy","td","tg","th","tj","tm","tn","tr","tz","ua","ug","uy","uz","ve","vn","ye","za","zm","zw"], KEYMYS = "flaggen-mys";
   var mys = {t: null, stage: 1, wrong: [], tried: {}, done: false, daily: false, t0: 0, bb: {}, last: ""};
@@ -2074,6 +2247,8 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var K = kqStats(), kbs = Object.keys(K.best).map(function(x){return K.best[x]}), kb = kbs.length ? Math.max.apply(null, kbs) + "/500" : "–";
     var MY = mysStats();
     box.appendChild(statCard(_t("Mystery-Land"), [[_t("Tage gespielt"), MY.games || 0], [_t("Gelöst"), MY.solved || 0], [_t("Schnitt pro Tag"), MY.games ? Math.round(MY.pts / MY.games) + "/500" : "–"]]));
+    var RG = rgStats(), rgb = Object.keys(RG.best).map(function(x){return RG.best[x]});
+    box.appendChild(statCard(_t("Ranglisten-Quiz"), [[_t("Spiele gespielt"), RG.games || 0], [_t("Schnitt pro Spiel"), RG.games ? Math.round(RG.pts / RG.games) + "/" + RGMAX : "–"], [_t("Beste Runde"), rgb.length ? Math.max.apply(null, rgb) + "/" + RGMAX : "–"]]));
     box.appendChild(statCard(_t("Länder-Kette"), [[_t("Runden gespielt"), K.games || 0], [_t("Schnitt pro Kette"), K.chains ? Math.round(K.pts / K.chains) + "/100" : "–"], [_t("Beste Runde"), kb]]));
     box.appendChild(statCard(_t("Karten-Quiz"), [[_t("Runden gespielt"), M.games || 0], [_t("Trefferquote"), M.total ? Math.round(M.ok / M.total * 100) + " %" : "–"], [_t("Beste Runden"), bests || "–"]]));
   }
@@ -2143,7 +2318,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("name").value = sessName; syncNext(); syncStats(); syncHome();
   /* Direktlinks von den Lernseiten: index.html#flaggen usw. */
   (function(){
-    var m = {flaggen: "modeFlags", hauptstaedte: "modeCap", einwohner: "modePop", duell: "modeDuel", karte: "modeMap", laender: "modeTq", kette: "modeKq", mystery: "modeMys"};
+    var m = {flaggen: "modeFlags", hauptstaedte: "modeCap", einwohner: "modePop", duell: "modeDuel", karte: "modeMap", laender: "modeTq", kette: "modeKq", rangliste: "modeRg", mystery: "modeMys"};
     var h = (location.hash || "").slice(1), el = m[h] && $(m[h]);
     if (el){try{history.replaceState(null, "", location.pathname)}catch(e){} el.click()}
   })();
