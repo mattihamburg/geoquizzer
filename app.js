@@ -1719,7 +1719,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     $("kqBoardT").textContent = _t("Rangliste – ") + MAPREG[kq.reg][0] + ", " + _t(["", "Leicht", "Mittel", "Schwer"][kq.diff]) + (kq.nob ? ", " + _t("ohne Grenzen") : "");
     var me = null;
     if (tot > 0){
-      me = {name: sessName, lvl: kqBoardKey(), n: kq.chains.length, score: tot, ms: Date.now() - kq.t0, ts: Date.now()};
+      me = {name: sessName, lvl: kqBoardKey(), n: kq.chains.length * 100, score: tot, ms: Date.now() - kq.t0, ts: Date.now()};
       var loc = load(); loc.push(me); saveArr(KEY, loc.slice(-300));
     }
     kqRows(load(), me);
