@@ -2054,8 +2054,10 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function mysStats(){return objGet(KEYMYS)}
   function mysDayNo(){var d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)}
   function mysHash(n){n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return n >>> 0}
-  function mysList(){return MYS_CAND.filter(function(c){return byCode(c) && MAPD.paths[c]})}
-  function mysDaily(){var l = mysList(); return byCode(l[mysHash(mysDayNo() * 7919 + 13) % l.length])}
+  // Seit 30.12.2026 dabei; fürs Land des Tages erst ab diesem Tag, damit alte Tage gleich bleiben
+  var MYS_NEU = ["ad","al","bi","bn","bt","bz","cv","cy","dj","fj","fr","gm","gw","ht","il","jm","km","kw","lb","lc","ls","lu","mc","me","mk","mu","nz","ps","qa","ru","rw","si","sm","st","sv","sz","tl","tt","us","va","vu","ws","xk"], MYS_NEU_AB = 20817;
+  function mysList(alt){return (alt ? MYS_CAND : MYS_CAND.concat(MYS_NEU)).filter(function(c){return byCode(c) && MAPD.paths[c]})}
+  function mysDaily(){var l = mysList(mysDayNo() < MYS_NEU_AB); return byCode(l[mysHash(mysDayNo() * 7919 + 13) % l.length])}
   function mysBBox(code){
     if (mys.bb[code]) return mys.bb[code];
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
