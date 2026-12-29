@@ -1128,6 +1128,17 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("mapBack").addEventListener("click", function(){show("home")});
 
 
+  /* Üben im Karten- und Länder-Quiz: ohne Statistik und Bestenliste, Ende zeigt nur, wie viele Länder noch offen sind */
+  function pracList(key){return loadArr(key).map(byCode).filter(function(f){return f && (MAPD.paths[f.code] || MAPD.dots[f.code])})}
+  function pracEnd(P, key, prac){
+    var open = prac ? pracList(key).length : 0, sec = $(P + "End");
+    $(P + "ResP").classList.toggle("hidden", !prac);
+    $(P + "ResP").textContent = open === 0 ? _t("Keine Fehler mehr offen") : open + " " + (open === 1 ? _n("Land") : _n("Länder")) + _t(" noch offen");
+    sec.querySelector(".stats").classList.toggle("hidden", prac); $(P + "Board").classList.toggle("hidden", prac);
+    $(P + "Again").textContent = prac ? _t("Nochmal üben") : _t("Neue Runde");
+    $(P + "Again").classList.toggle("hidden", prac && open === 0);
+  }
+
   /* ===== Karten-Quiz ===== */
   var KEYMQ = "flaggen-mapq", mq = {reg: 0, q: [], i: 0, ok: 0, wrong: [], done: false, vb: null, built: false};
   function mqStats(){var o = objGet(KEYMQ); if (!o.best) o.best = {}; return o}
@@ -1291,8 +1302,10 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function mqStart(){
     var nm = $("mqName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
     sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
+    mq.q = shuf(mq.prac ? pracList("flaggen-falsch-mq") : mqPool(mq.reg)).slice(0, 10);
+    if (!mq.q.length){mqView("mqStart"); return}
     mq.t0 = Date.now(); if (!mq.prac) zaehle("mq");
-    mq.q = shuf(mq.prac ? mqPool(0).filter(function(f){return loadArr("flaggen-falsch-mq").indexOf(f.code) >= 0}) : mqPool(mq.reg)).slice(0, 10); mq.i = 0; mq.ok = 0; mq.wrong = [];
+    mq.i = 0; mq.ok = 0; mq.wrong = [];
     var asp = WIDE.matches ? wideAsp() : mqNarrow();
     mq.asp = asp; $("mqSvg").style.aspectRatio = String(asp);
     if (mq.reg === 0){var ww = MAPD.H * asp; mq.vb = {x: ((mp(10, 0)[0] - ww / 2) % MAPD.W + MAPD.W) % MAPD.W, y: 0, w: ww, h: MAPD.H}}
@@ -1348,9 +1361,12 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function mqEnd(){
     if (!mq.prac) zaehle("mq", true);
     var S = mqStats(), n = mq.q.length;
-    S.games = (S.games || 0) + 1; S.ok = (S.ok || 0) + mq.ok; S.total = (S.total || 0) + n;
-    var prev = S.best[mq.reg]; if (prev == null || mq.ok > prev) S.best[mq.reg] = mq.ok;
-    objSet(KEYMQ, S);
+    if (!mq.prac){
+      S.games = (S.games || 0) + 1; S.ok = (S.ok || 0) + mq.ok; S.total = (S.total || 0) + n;
+      var prev = S.best[mq.reg]; if (prev == null || mq.ok > prev) S.best[mq.reg] = mq.ok;
+      objSet(KEYMQ, S);
+    }
+    pracEnd("mq", "flaggen-falsch-mq", !!mq.prac);
     $("mqRes").textContent = mq.ok + "/" + n;
     $("mqResReg").textContent = MAPREG[mq.reg][0];
     $("mqResBest").textContent = S.best[mq.reg] + "/10";
@@ -1363,6 +1379,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       me = {name: sessName, lvl: "M" + mq.reg, n: n, score: mq.ok, ms: Date.now() - mq.t0, ts: Date.now()};
       var loc = load(); loc.push(me); saveArr(KEY, loc.slice(-300));
     }
+    if (mq.prac){mqView("mqEnd"); return}
     mqRows(load(), me);
     $("mqHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
     mqView("mqEnd");
@@ -1391,7 +1408,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     clearTimeout(mq.adv);
     if (mq.i >= mq.q.length - 1) mqEnd(); else {mq.i++; mqQ()}
   }
-  $("mqCancel").addEventListener("click", function(){clearTimeout(mq.adv); mqView("mqSetup"); mqShowBest()});
+  $("mqCancel").addEventListener("click", function(){clearTimeout(mq.adv); mqView(mq.prac ? "mqStart" : "mqSetup"); mqShowBest()});
   $("mqAgain").addEventListener("click", mqStart);
   $("mqMenu").addEventListener("click", function(){show("home")});
 
@@ -1524,7 +1541,8 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       if (!MAPD.paths[f.code] && !(tq.reg > 0 && MAPD.dots[f.code])) return false;
       return tq.reg === 0 || f.c === ["", "eu", "as", "af", "na", "sa", "oc"][tq.reg];
     });
-    tq.t = shuf(tq.prac ? pool.filter(function(f){return loadArr("flaggen-falsch-tq").indexOf(f.code) >= 0}) : pool).slice(0, 10); tq.found = {}; tq.over = false;
+    tq.t = shuf(tq.prac ? pracList("flaggen-falsch-tq") : pool).slice(0, 10); tq.found = {}; tq.over = false;
+    if (!tq.t.length){tqView("tqStart"); return}
     var asp = WIDE.matches ? wideAsp() : qAsp(tq.reg === 0, 560);
     tq.asp = asp; $("tqSvg").style.aspectRatio = String(asp);
     if (tq.reg === 0){var ww = MAPD.H * asp; tq.vb = {x: ((mp(10, 0)[0] - ww / 2) % MAPD.W + MAPD.W) % MAPD.W, y: 0, w: ww, h: MAPD.H}}
@@ -1587,9 +1605,11 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     tq.over = true; clearInterval(tq.tick);
     if (!tq.prac) zaehle("tq", true);
     var n = Object.keys(tq.found).length, S = tqStats(), el = Date.now() - tq.t0, all = n === tq.t.length;
-    S.games = (S.games || 0) + 1; S.ok = (S.ok || 0) + n; S.total = (S.total || 0) + tq.t.length;
-    var prev = S.best[tq.reg]; if (prev == null || n > prev) S.best[tq.reg] = n;
-    objSet(KEYTQ, S);
+    if (!tq.prac){
+      S.games = (S.games || 0) + 1; S.ok = (S.ok || 0) + n; S.total = (S.total || 0) + tq.t.length;
+      var prev = S.best[tq.reg]; if (prev == null || n > prev) S.best[tq.reg] = n;
+      objSet(KEYTQ, S);
+    }
     var miss = tq.t.filter(function(f){return !tq.found[f.code]});
     var tw = loadArr("flaggen-falsch-tq"); tq.t.forEach(function(f){var i = tw.indexOf(f.code); if (tq.found[f.code]){if (i >= 0) tw.splice(i, 1)} else if (i < 0) tw.push(f.code)}); saveArr("flaggen-falsch-tq", tw);
     miss.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.add("tqm")})});
@@ -1604,6 +1624,8 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       entry2 = {name: sessName, lvl: "T" + tq.reg, n: tq.t.length, score: n, ms: el, ts: Date.now()};
       var loc = load(); loc.push(entry2); saveArr(KEY, loc.slice(-300));
     }
+    pracEnd("tq", "flaggen-falsch-tq", !!tq.prac);
+    if (tq.prac){tqView("tqEnd"); return}
     tqRows(load(), entry2);
     $("tqHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
     tqView("tqEnd");
@@ -1620,7 +1642,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("modeTq").addEventListener("click", tqOpen);
     $("tqGo").addEventListener("click", function(){tq.prac = false; tqStart()});
   $("tqGive").addEventListener("click", tqFinish);
-  $("tqCancel").addEventListener("click", function(){tq.over = true; clearInterval(tq.tick); tqView("tqSetup"); tqShowBest()});
+  $("tqCancel").addEventListener("click", function(){tq.over = true; clearInterval(tq.tick); tqView(tq.prac ? "tqStart" : "tqSetup"); tqShowBest()});
   $("tqAgain").addEventListener("click", tqStart);
   $("tqMenu").addEventListener("click", function(){show("home")});
   $("tqIn").addEventListener("input", function(){tqCheck(false)});
@@ -1709,6 +1731,18 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       (BORD[u] || []).forEach(function(v){if (kq.set[v] && !seen[v]){seen[v] = 1; prev[v] = u; q.push(v)}});
     }
     var p = [to], c = to; while (c !== from && prev[c]){c = prev[c]; p.unshift(c)}
+    return p;
+  }
+  /* Weg vom letzten Land zum Ziel, ohne ein schon benutztes Land zu wiederholen; null = Sackgasse */
+  function kqAhead(path, to){
+    var cur = path[path.length - 1], prev = {}, seen = {}, q = [cur], h = 0;
+    path.forEach(function(c){seen[c] = 1});
+    while (h < q.length){
+      var u = q[h++]; if (u === to) break;
+      (BORD[u] || []).forEach(function(v){if (kq.set[v] && !seen[v]){seen[v] = 1; prev[v] = u; q.push(v)}});
+    }
+    if (cur !== to && !prev[to]) return null;
+    var p = [to], c = to; while (c !== cur){c = prev[c]; p.unshift(c)}
     return p;
   }
   function kqPick(list, used){
@@ -1820,7 +1854,8 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   }
   function kqFinishChain(gaveUp){
     var ch = kq.chains[kq.i], extra = Math.max(0, kq.steps - ch.d);
-    var pts = gaveUp ? 0 : Math.max(0, 100 - 15 * extra - 5 * kq.errs - 20 * kq.hints);
+    /* Fehlversuche kosten nur, wenn man mehr Schritte als nötig gebraucht hat: kürzester Weg ohne Tipp = immer 100 */
+    var pts = gaveUp ? 0 : Math.max(0, 100 - 15 * extra - (extra ? 5 * kq.errs : 0) - 20 * kq.hints);
     kq.results.push({s: ch.s, t: ch.t, steps: kq.steps, d: ch.d, pts: pts, gave: gaveUp});
     kq.done = true;
     $("kqInRow").classList.add("hidden"); $("kqTools").classList.add("done");
@@ -1905,9 +1940,16 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("kqGive").addEventListener("click", function(){if (!kq.done) kqFinishChain(true)});
   $("kqHint").addEventListener("click", function(){
     if (kq.done) return;
-    var ch = kq.chains[kq.i], cur = kq.path[kq.path.length - 1], p = kqShortest(cur, ch.t), nx = p[1];
-    if (!nx) return;
-    kq.hints++; var n = kqName(nx);
+    var ch = kq.chains[kq.i], p = kqAhead(kq.path, ch.t), len = p ? p.length : 1e9, back = -1;
+    /* Rückgängig kostet nichts: Ist man von einem früheren Land aus näher am Ziel, dorthin zurückschicken */
+    for (var k = kq.path.length - 2; k >= 0; k--){
+      var pb = kqAhead(kq.path.slice(0, k + 1), ch.t);
+      if (pb && pb.length < len){len = pb.length; back = k}
+    }
+    if (back < 0 && !p) return;
+    kq.hints++;
+    if (back >= 0){$("kqFb").textContent = _t("Tipp: Geh mit „Rückgängig“ zurück zu ") + kqName(kq.path[back]) + "."; $("kqFb").className = "mqfb"; return}
+    var n = kqName(p[1]);
     $("kqFb").textContent = _t("Tipp: Ein guter nächster Schritt beginnt mit „") + n.charAt(0) + _t("“ und hat ") + n.length + _t(" Buchstaben."); $("kqFb").className = "mqfb";
   });
   $("kqIdeal").addEventListener("click", function(){
