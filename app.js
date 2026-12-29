@@ -200,7 +200,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   }
   function show(id){
     ["home","start","setup","quiz","end","wrongs","boardScreen","pend","achScreen","mapScreen","mqScreen","tqScreen","statScreen","settingsScreen","kqScreen","rgScreen","mysScreen"].forEach(function(s){$(s).classList.toggle("hidden", s !== id)});
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0); histLater();
   }
 
   /* Online-Liste */
@@ -470,6 +470,38 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("go").addEventListener("click", begin);
   $("quickGo").addEventListener("click", quickPlay);
 
+  /* Flaggen, die man leicht verwechselt (für „Schwer“) */
+  var LOOK = ["ro td md ad", "id pl sg", "mc pl", "ie ci it", "it mx hu", "nl lu hr py", "ru sk si rs", "bg hu ir tj", "ne in ie ci", "ml gn sn cm", "bo gh et lt", "de be", "co ec ve", "no is dk se fi",
+    "au nz fj tv", "ar uy gt hn ni sv", "cu cz ph", "jo ps sd ae kw", "iq sy eg ye", "qa bh lv", "tr tn", "pk dz mr", "pk tm mv", "at lv pe", "ch to ge dk", "jp bd pw", "gr uy", "tz na cg kn", "ke mw ss", "mz zw st gy", "za vu gy", "gm ke",
+    "gw bj cm gh st bf tg", "so fm", "vn cn ma", "us lr my", "ba xk", "mk kg", "kz pw", "uz az", "th cr kp la", "sc mu", "rs sk si hr", "al me", "om ae by", "sl uz ga", "lc bs", "bb vc ua", "nr mh ki", "sb pg tl", "li ht", "do pa", "cy xk",
+    "sm si", "va es", "pt es", "br gp", "sv ni", "hn sv", "ls sz bw", "lk bt", "gd ag dm", "sr tg", "jm tz", "er dj", "ao pg", "km mz", "cv nr", "gq gm", "bi gd", "am co", "bn bt", "sa pk", "kr jp", "il fi", "mn md", "af ke", "mm lt gh", "kh th", "np bt"];
+  function near(f, list){
+    function mid(c){var b = landBox(c); return [b.x + b.w / 2, b.y + b.h / 2]}
+    var m = mid(f.code);
+    function d(x){var p = mid(x.code), dx = Math.abs(p[0] - m[0]); return Math.pow(Math.min(dx, MAPD.W - dx), 2) + Math.pow(p[1] - m[1], 2)}
+    return list.map(function(x){return [d(x), x]}).sort(function(a, b){return a[0] - b[0]}).map(function(x){return x[1]});
+  }
+  /* 3 falsche Antworten: Leicht zufällig, Mittel meist vom selben Kontinent, Schwer ähnliche Flaggen und Länder in der Nähe. Gemischt richtet sich nach dem Land. */
+  function distractors(f){
+    var lv = state.lvl === "0" ? String(f.lvl) : state.lvl, out = [];
+    var all = (state.cont === "all" ? elig() : contFlags(state.cont)).filter(function(x){return x.code !== f.code});
+    function add(list, n){
+      for (var i = 0; i < list.length && n > 0 && out.length < 3; i++) if (list[i].code !== f.code && out.indexOf(list[i]) < 0){out.push(list[i]); n--}
+    }
+    if (lv === "2"){
+      var same = shuffle(all.filter(function(x){return x.c === f.c}));
+      add(same.filter(function(x){return x.lvl > 1}), Math.random() < .5 ? 3 : 2);
+      add(shuffle(state.pool), 3); add(shuffle(all), 3);
+    } else if (lv === "3"){
+      if (MODE === "flags"){
+        var look = {}; LOOK.forEach(function(g){g = g.split(" "); if (g.indexOf(f.code) >= 0) g.forEach(function(c){look[c] = 1})});
+        add(shuffle(all.filter(function(x){return look[x.code]})), 2);
+      }
+      add(shuffle(near(f, all).slice(0, 7)), 3);
+    }
+    add(shuffle(state.pool), 3); add(shuffle(all), 3);
+    return out;
+  }
   function ask(){
     var f = state.q[state.i];
     state.locked = false;
@@ -486,7 +518,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var opts;
     if (MODE === "duel") opts = f.opts;
     else if (MODE === "pop") opts = popOptions(f);
-    else opts = shuffle(shuffle(state.pool.filter(function(x){return x.code !== f.code})).slice(0, 3).concat([f]));
+    else opts = shuffle(distractors(f).concat([f]));
     var grid = $("grid"); grid.innerHTML = "";
     opts.forEach(function(o, k){
       var b = document.createElement("button");
@@ -555,11 +587,66 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     syncNext(); syncStats();
     show("start");
   }
-  function goHome(){
+  /* laufende Runde still beenden: nichts zählt, nichts läuft weiter */
+  function stopAll(){
     if (state) clearTimeout(state.advance);
-    clearInterval(tq.tick);
-    clearInterval(tick);
-    syncHome(); syncAchBtn(); show("home");
+    clearInterval(tick); clearInterval(tq.tick); clearTimeout(mq.adv); tq.over = true; mq.done = true; mys.done = true;
+  }
+  /* ===== Zurück-Taste (Handy, Browser): geht einen Schritt in der Seite zurück ===== */
+  var hStack = ["home"], hId = String(Date.now()) + Math.random(), hOn = false, hSkip = false, hTm = 0;
+  function histView(){
+    var sec = document.querySelector(".app > section.screen:not(.hidden)"), id = sec ? sec.id : "home";
+    if (id === "mysScreen"){["mysStart", "mysPlay", "mysBoardV", "mysEnd"].forEach(function(x){if (!$(x).classList.contains("hidden")) id = x})}
+    else if (/^(mq|tq|kq|rg)Screen$/.test(id)) id = sec.dataset.v;
+    return id;
+  }
+  function histLevel(v){
+    if (v === "home") return 0;
+    if (/^(setup|wrongs|boardScreen)$|^..(Setup|BoardV|WrongV)$|^mysBoardV$/.test(v)) return 2;
+    if (/^(quiz|end|pend)$|(Play|End)$/.test(v)) return 3;
+    return 1;
+  }
+  function histLater(){if (hOn){clearTimeout(hTm); hTm = setTimeout(histSync, 0)}}
+  function histSync(){
+    if (!hOn || hSkip) return;
+    var v = histView(), L = histLevel(v), top = hStack.length - 1, k = top;
+    if (hStack[top] === v) return;
+    while (k > 0 && histLevel(hStack[k]) > L) k--;
+    if (k < top){hStack.length = k + 1; hSkip = true; history.go(k - top); return}
+    if (histLevel(hStack[top]) === L){hStack[top] = v; return}
+    hStack.push(v);
+    try{history.pushState({s: hId, i: hStack.length - 1}, "")}catch(e){hOn = false}
+  }
+  function histShow(v){
+    var P = v.slice(0, 2);
+    stopAll();
+    if (v === "home") goHome();
+    else if (v === "start") resetToStart();
+    else if (v === "wrongs"){if (loadArr(KEYW).length){renderWrongs(); show(v)} else resetToStart()}
+    else if (v === "mysStart"){mysSync(); mysHistRender(); mysView(v)}
+    else if (/^..WrongV$/.test(v)) $(P + "OpenWrong").click();
+    else if (/^(mq|tq|kq|rg)(Start|Setup)$/.test(v)){
+      ({mq: mqShowBest, tq: tqShowBest, kq: kqShowBest, rg: rgShowBest})[P]();
+      ({mq: FLOW_MQ, tq: FLOW_TQ, kq: FLOW_KQ, rg: FLOW_RG})[P].view(v);
+    }
+    else show(v);
+  }
+  function histInit(){
+    if (!window.history || !history.pushState) return;
+    try{history.replaceState({s: hId, i: 0}, "")}catch(e){return}
+    hOn = true;
+    window.addEventListener("popstate", function(e){
+      if (hSkip){hSkip = false; histSync(); return}
+      var st = e.state, i = st && st.s === hId ? st.i : -1;
+      if (i < 0){hStack = ["home"]; try{history.replaceState({s: hId, i: 0}, "")}catch(x){} histShow("home"); return}
+      if (i >= hStack.length){hSkip = true; history.go(hStack.length - 1 - i); return}
+      if (i === hStack.length - 1) return;
+      hStack.length = i + 1; histShow(hStack[i]);
+    });
+    histLater();
+  }
+  function goHome(){
+    stopAll(); syncHome(); syncAchBtn(); show("home");
   }
   $("homeBtn").addEventListener("click", goHome);
   $("endHome").addEventListener("click", goHome);
@@ -583,7 +670,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (!state.quick && entry.score > 0){all.push(entry); saveArr(KEY, all)}
     if (MODE !== "duel") checkRound(); else duelRound(early);
     $("quickBox").classList.toggle("hidden", !state.quick || !!early || state.score === 0);
-    $("endHome").classList.toggle("hidden", !state.quick);
+    $("endHome").classList.remove("hidden"); $("endHome").textContent = state.quick ? _t("Andere Quizze") : _t("Zum Menü");
     $("boardBox").classList.toggle("hidden", !!state.quick);
     $("endWho").textContent = (state.quick ? _t("Flaggen-Quiz") : state.name) + (early ? _t(" (abgebrochen)") : "");
     $("endScore").textContent = state.score + "/" + ROUNDS;
@@ -745,8 +832,8 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("boardBack").addEventListener("click", function(){show("start")});
   $("again").addEventListener("click", function(){
     if (state && state.quick){quickPlay(); return}
-    resetToStart();
-    if (!sessName) try{ $("name").focus() }catch(e){}
+    $("name").value = sessName; syncNext(); syncStats();
+    if (sessName) begin(); else show("start");
   });
 
   /* ===== Erfolge ===== */
@@ -1987,7 +2074,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       sec.dataset.v = id;
       views.forEach(function(x){$(x).classList.toggle("hidden", x !== id)});
       if (id === P + "Start") gSetLabel(P, _t("Geo Quiz")); else if (id === P + "Setup") gSetLabel(P, _t("Zurück"));
-      window.scrollTo(0, 0);
+      window.scrollTo(0, 0); histLater();
     }
     o.view = view;
     function sync(){next.disabled = nameEl.value.trim().length === 0}
@@ -2252,7 +2339,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function mysView(id){
     var sec = $("mysScreen"), all = ["mysStart", "mysPlay", "mysBoardV", "mysEnd"];
     sec.classList.toggle("playing", id !== "mysStart");
-    all.forEach(function(x){$(x).classList.toggle("hidden", x !== id)}); window.scrollTo(0, 0);
+    all.forEach(function(x){$(x).classList.toggle("hidden", x !== id)}); window.scrollTo(0, 0); histLater();
   }
   function mysPlayedToday(){var S = mysStats(); return S.lastDay === mysDayNo() ? S.lastRes : null}
   function mysSync(){
@@ -2562,4 +2649,5 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var h = (location.hash || "").slice(1), el = m[h] && $(m[h]);
     if (el){try{history.replaceState(null, "", location.pathname + location.search)}catch(e){} el.click()}
   })();
+  histInit();
 })();
