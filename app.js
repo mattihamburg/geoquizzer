@@ -45,7 +45,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   /* Besucherzähler (GoatCounter): zählt Start und Ende eines Quiz, ohne Namen oder Punkte */
   var ZQ = {flags: ["flaggen", "Flaggen-Quiz"], cap: ["hauptstaedte", "Hauptstadt-Quiz"], pop: ["einwohner", "Einwohner-Quiz"], duel: ["vergleich", "Vergleichs-Quiz"],
     mq: ["karte", "Karten-Quiz"], tq: ["laender", "Länder-Quiz"], kq: ["kette", "Länder-Kette"], rg: ["ranking", "Länder-Ranking"],
-    mys: ["mystery", "Mystery-Land"], mysUeb: ["mystery-ueben", "Mystery-Land (Üben)"]};
+    mys: ["mystery", "Mystery-Land"], mysUeb: ["mystery-ueben", "Mystery-Land (Üben)"], sofort: ["sofort", "Sofort spielen"]};
   var zWarte = [];
   function zaehle(quiz, ende){
     var q = ZQ[quiz], e = {path: "quiz/" + q[0] + (ende ? "/ende" : "/start"), title: q[1] + (ende ? " beendet" : " gestartet"), event: true, referrer: ""};
@@ -425,10 +425,12 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   syncLvl();
 
   /* Spiel */
-  function begin(){
-    var name = cleanName();
-    if (!name) return;
-    var lvl = chosen("lvl", "0"), cont = chosen("cont", "all"), n = parseInt(chosen("n", "10"), 10);
+  /* quick = "Sofort spielen": 10 leichte Flaggen, der Name wird erst am Ende (freiwillig) eingetragen */
+  function begin(quick){
+    quick = quick === true;
+    var name = quick ? "" : cleanName();
+    if (!name && !quick) return;
+    var lvl = quick ? "1" : chosen("lvl", "0"), cont = quick ? "all" : chosen("cont", "all"), n = quick ? 10 : parseInt(chosen("n", "10"), 10);
     if (MODE === "duel"){
       DCAT = chosen("cat", "h");
       var dq = makeDuels(DCAT, cont, lvl, n);
@@ -452,7 +454,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     ROUNDS = q.length;
     state = {
       name: name, lvl: lvl, cont: cont, key: pre() + lvl + (cont === "all" ? "" : ":" + cont),
-      pool: pref.length >= 8 ? pref : all, q: q,
+      pool: pref.length >= 8 ? pref : all, q: q, quick: quick,
       i: 0, score: 0, missed: [], results: [], locked: true, acc: 0, qStart: Date.now(), advance: null, ms: 0
     };
     $("timer").classList.remove("hidden");
@@ -462,9 +464,11 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       if (!state.locked) $("timer").textContent = fmt(state.acc + Date.now() - state.qStart, false);
     }, 250);
     show("quiz");
-    ask(); zaehle(MODE);
+    ask(); zaehle(quick ? "sofort" : MODE);
   }
+  function quickPlay(){setMode("flags"); begin(true)}
   $("go").addEventListener("click", begin);
+  $("quickGo").addEventListener("click", quickPlay);
 
   function ask(){
     var f = state.q[state.i];
@@ -551,17 +555,19 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     syncNext(); syncStats();
     show("start");
   }
-  $("homeBtn").addEventListener("click", function(){
+  function goHome(){
     if (state) clearTimeout(state.advance);
     clearInterval(tq.tick);
     clearInterval(tick);
     syncHome(); syncAchBtn(); show("home");
-  });
+  }
+  $("homeBtn").addEventListener("click", goHome);
+  $("endHome").addEventListener("click", goHome);
   $("cancel").addEventListener("click", function(){
     clearTimeout(state.advance);
     clearInterval(tick);
     if (state.practice){syncStats(); show("start")}
-    else if (state.results.length === 0) resetToStart();
+    else if (state.results.length === 0){if (state.quick) goHome(); else resetToStart()}
     else finish(true);
   });
 
@@ -571,18 +577,22 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     /* Abbruch: Rest zählt als nicht gelöst, pro offene Frage 10 s Zeitstrafe */
     if (early) state.acc += (ROUNDS - state.results.length) * 10000;
     state.ms = state.acc;
-    if (!early) zaehle(MODE, true);
+    if (!early) zaehle(state.quick ? "sofort" : MODE, true);
     entry = {name: state.name, lvl: state.key, n: ROUNDS, score: state.score, ms: state.ms, ts: Date.now()};
-    var all = load(); all.push(entry); saveArr(KEY, all);
+    var all = load();
+    if (!state.quick){all.push(entry); saveArr(KEY, all)}
     if (MODE !== "duel") checkRound(); else duelRound(early);
-    $("endWho").textContent = state.name + (early ? _t(" (abgebrochen)") : "");
+    $("quickBox").classList.toggle("hidden", !state.quick || !!early);
+    $("endHome").classList.toggle("hidden", !state.quick);
+    $("boardBox").classList.toggle("hidden", !!state.quick);
+    $("endWho").textContent = (state.quick ? _t("Flaggen-Quiz") : state.name) + (early ? _t(" (abgebrochen)") : "");
     $("endScore").textContent = state.score + "/" + ROUNDS;
     $("endTime").textContent = _t("Zeit ") + fmt(state.ms, true);
     $("endLvl").textContent = LVL[state.lvl] + ", " + CONT[state.cont] + ", " + ROUNDS + " " + unit();
     viewLvl = state.lvl; viewC = state.cont; viewN = ROUNDS;
     boardData = all;
     $("boardHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Gleich viele richtig? Dann gewinnt die schnellere Zeit. Die Liste liegt auf diesem Gerät.");
-    updateRank();
+    if (state.quick) $("endRank").classList.add("hidden"); else updateRank();
     var list = $("resList"); list.innerHTML = "";
     list.classList.toggle("one", MODE === "duel");
     var nWrong = state.results.filter(function(r){return !r.ok}).length;
@@ -609,6 +619,41 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     renderFilters(); renderRows();
     $("endSlot").appendChild($("boardBox"));
     show("end");
+    if (state.quick){
+      $("quickName").value = sessName; syncQuick();
+      if (!early) quickRank(entry);
+      return;
+    }
+    postEntry();
+  }
+  /* "Sofort spielen": möglicher Platz, danach freiwilliger Eintrag */
+  function quickRank(mine){
+    $("endRank").classList.add("hidden");
+    fetchBoard(function(list){
+      if (entry !== mine || mine.name) return;
+      var better = list.filter(function(e){return e.lvl === mine.lvl && (e.n || 20) === mine.n && (e.score > mine.score || (e.score === mine.score && e.ms <= mine.ms))}).length;
+      $("endRank").textContent = _t("Das wäre Platz ") + (better + 1);
+      $("endRank").classList.remove("hidden");
+    });
+  }
+  function quickNameVal(){return $("quickName").value.replace(/\s+/g, " ").trim()}
+  function syncQuick(){$("quickSave").disabled = !quickNameVal()}
+  function quickSave(){
+    var n = quickNameVal();
+    if (!n || !entry || entry.name || !state.quick) return;
+    entry.name = n; state.name = n;
+    sessName = n; try{ sessionStorage.setItem("flaggen-name", n) }catch(e){}
+    $("name").value = n; syncNext();
+    var all = load(); all.push(entry); saveArr(KEY, all); boardData = all;
+    try{ $("quickName").blur() }catch(e){}
+    $("quickBox").classList.add("hidden"); $("boardBox").classList.remove("hidden");
+    $("endWho").textContent = n;
+    updateRank(); renderFilters(); renderRows(); postEntry();
+  }
+  $("quickName").addEventListener("input", syncQuick);
+  $("quickName").addEventListener("keydown", function(e){if (e.key === "Enter") quickSave()});
+  $("quickSave").addEventListener("click", quickSave);
+  function postEntry(){
     if (DB_URL){
       postScore(entry).then(function(){
         fetchBoard(function(list, online){
@@ -684,7 +729,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (MODE === "duel") DCAT = chosen("cat", "h");
     viewLvl = chosen("lvl", "0"); viewC = chosen("cont", "all"); viewN = parseInt(chosen("n", "10"), 10);
     boardData = load();
-    $("boardSlot").appendChild($("boardBox"));
+    $("boardSlot").appendChild($("boardBox")); $("boardBox").classList.remove("hidden");
     $("boardHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
     renderFilters(); renderRows();
     show("boardScreen");
@@ -699,6 +744,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   });
   $("boardBack").addEventListener("click", function(){show("start")});
   $("again").addEventListener("click", function(){
+    if (state && state.quick){quickPlay(); return}
     resetToStart();
     if (!sessName) try{ $("name").focus() }catch(e){}
   });
@@ -917,9 +963,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     });
   }
   function syncAchBtn(){
-    var a = objGet(KEYA), ids = defs("flags").concat(defs("cap")).concat(defs("pop")).concat(defs("duel")).map(function(d){return d.id});
-    var done = ids.filter(function(id){return a[id]}).length;
-    $("openAch").textContent = _t("Erfolge (") + done + "/" + ids.length + ")";
+    $("openAch").textContent = LANG === "en" ? "Awards" : "Erfolge";
   }
   function refreshAch(){syncAchBtn()}
   function setAchMode(m){
@@ -2374,7 +2418,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     })();
   }
   /* Flaggen-Grafiken kommen als eigene Datei nach: Kacheln, die sie brauchen, warten kurz, falls sie noch fehlen. */
-  ["modeFlags", "modeCap", "modePop", "modeDuel", "modeMys"].forEach(function(id){
+  ["quickGo", "modeFlags", "modeCap", "modePop", "modeDuel", "modeMys"].forEach(function(id){
     var el = $(id);
     el.addEventListener("click", function(e){
       if (typeof GEO_SVG !== "undefined") return;
@@ -2386,7 +2430,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("name").value = sessName; syncNext(); syncStats(); syncHome();
   /* Direktlinks von den Lernseiten: index.html#flaggen usw. */
   (function(){
-    var m = {flaggen: "modeFlags", hauptstaedte: "modeCap", einwohner: "modePop", duell: "modeDuel", karte: "modeMap", laender: "modeTq", kette: "modeKq", rangliste: "modeRg", mystery: "modeMys"};
+    var m = {sofort: "quickGo", flaggen: "modeFlags", hauptstaedte: "modeCap", einwohner: "modePop", duell: "modeDuel", karte: "modeMap", laender: "modeTq", kette: "modeKq", rangliste: "modeRg", mystery: "modeMys"};
     var h = (location.hash || "").slice(1), el = m[h] && $(m[h]);
     if (el){try{history.replaceState(null, "", location.pathname + location.search)}catch(e){} el.click()}
   })();

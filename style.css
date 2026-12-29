@@ -306,7 +306,7 @@ button,input,select{font-family:inherit;color:inherit}
 .tqrow input.shake{animation:tqshake .3s}
 #tqTime.low{background:rgba(214,69,69,.18);color:var(--bad-ink)}
 
-#home .duo{grid-template-columns:1fr 1fr clamp(50px,7.5dvh,64px)}
+#home .duo{grid-template-columns:auto auto auto clamp(48px,7dvh,60px);gap:clamp(6px,1.1dvh,10px)}
 #home .duo #openSettings{padding:0;display:grid;place-items:center}
 .setrow{background:var(--card);border-radius:22px;padding:16px 18px;box-shadow:0 4px 14px rgba(20,33,61,.07);display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:800;font-size:17px}
 .seg2{display:flex;gap:8px}
@@ -441,3 +441,20 @@ button,input,select{font-family:inherit;color:inherit}
 .rgpool{display:flex;flex-wrap:wrap;gap:8px;min-height:44px}
 .rgc{appearance:none;-webkit-appearance:none;border:0;cursor:pointer;display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 10px;border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:15px;box-shadow:0 2px 8px rgba(20,33,61,.1)}
 .rgc:active{transform:scale(.97)}
+
+/* Sofort spielen */
+.now{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;border:0;border-radius:24px;padding:clamp(6px,1.3dvh,14px) 16px;background:#15803D;color:#fff;cursor:pointer;box-shadow:0 8px 20px rgba(21,128,61,.28)}
+.now:active{filter:brightness(.92)}
+.now svg{flex:none}
+.now span{text-align:left;line-height:1.15}
+.now b{display:block;font-size:clamp(18px,2.7dvh,22px);font-weight:800}
+.now small{display:block;margin-top:2px;font-size:clamp(12px,1.7dvh,14px);font-weight:600}
+#home #openAch,#home #openMap,#home #openStat{white-space:nowrap;font-size:clamp(14px,2dvh,16px);padding:0 6px}
+.qname{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 4px 14px rgba(20,33,61,.07)}
+.qname label{display:block;font-size:18px;font-weight:800;margin-bottom:12px}
+.qname>div{display:flex;gap:10px}
+.qname input{flex:1;min-width:0;height:54px;border-radius:16px;border:2px solid var(--track);background:var(--bg);color:var(--ink);padding:0 14px;font-size:17px;font-weight:600;outline:none}
+.qname input:focus{border-color:#15803D}
+.qname button{height:54px;border:0;border-radius:16px;background:#15803D;color:#fff;font-size:17px;font-weight:800;padding:0 18px;cursor:pointer}
+.qname button:disabled{opacity:.45;cursor:not-allowed}
+@media (max-height:700px){#home .hero.hb p{display:none}#home .now b{display:inline}#home .now small{display:inline;margin-left:8px}#home .btn,#home .duo .btn{height:46px}}
