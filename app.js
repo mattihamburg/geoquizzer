@@ -1248,8 +1248,6 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     $("mqSc").textContent = mq.ok + _t(" richtig");
     $("mqAsk").textContent = f.name;
     $("mqFb").textContent = ""; $("mqFb").className = "mqfb";
-    $("mqNext").classList.add("hidden");
-    $("mqNext").textContent = mq.i === mq.q.length - 1 ? _t("Ergebnis") : _t("Weiter");
   }
   function mqTap(e){
     if (mq.done) return;
@@ -1271,8 +1269,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       fb.textContent = _t("Leider falsch – das war ") + byCode(c).name + "."; fb.className = "mqfb bad";
     }
     $("mqSc").textContent = mq.ok + _t(" richtig");
-    $("mqNext").classList.remove("hidden");
-    clearTimeout(mq.adv); mq.adv = setTimeout(function(){if (mq.done && !$("mqPlay").classList.contains("hidden")) $("mqNext").click()}, c === f.code ? 900 : 1800);
+    clearTimeout(mq.adv); mq.adv = setTimeout(function(){if (mq.done && !$("mqPlay").classList.contains("hidden")) mqNext()}, c === f.code ? 900 : 1800);
   }
   function mqEnd(){
     if (!mq.prac) zaehle("mq", true);
@@ -1316,10 +1313,10 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   }
   $("modeMap").addEventListener("click", mqOpen);
     $("mqGo").addEventListener("click", function(){mq.prac = false; mqStart()});
-  $("mqNext").addEventListener("click", function(){
+  function mqNext(){
     clearTimeout(mq.adv);
     if (mq.i >= mq.q.length - 1) mqEnd(); else {mq.i++; mqQ()}
-  });
+  }
   $("mqCancel").addEventListener("click", function(){clearTimeout(mq.adv); mqView("mqSetup"); mqShowBest()});
   $("mqAgain").addEventListener("click", mqStart);
   $("mqMenu").addEventListener("click", function(){show("home")});
