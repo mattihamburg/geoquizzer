@@ -2064,7 +2064,13 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var b = p.getBBox(); document.body.removeChild(svg);
     return (mys.bb[code] = {x: b.x, y: b.y, w: b.width, h: b.height});
   }
+  var mysDrawn = [];
+  document.addEventListener("umrisse", function(){mysDrawn.splice(0).forEach(function(x){mysOutline(x[0], x[1], x[2])})});
   function mysOutline(svg, path, code){
+    mysDrawn = mysDrawn.filter(function(x){return x[0] !== svg});
+    var u = window.GEO_UMR && GEO_UMR[code];
+    if (u){svg.setAttribute("viewBox", "0 0 1000 1000"); path.setAttribute("d", u); return}
+    mysDrawn.push([svg, path, code]);
     var b = mysBBox(code), m = Math.max(b.w, b.h) * 1.08, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     svg.setAttribute("viewBox", (cx - m / 2) + " " + (cy - m / 2) + " " + m + " " + m); path.setAttribute("d", MAPD.paths[code]);
   }
