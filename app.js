@@ -196,7 +196,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   }
   function byCode(c){return FLAGS.filter(function(x){return x.code === c})[0]}
   function sortBoard(a){
-    return a.slice().sort(function(x, y){return (y.score - x.score) || (x.ms - y.ms) || (x.ts - y.ts)});
+    return a.filter(function(e){return e.score > 0}).sort(function(x, y){return (y.score - x.score) || (x.ms - y.ms) || (x.ts - y.ts)});
   }
   function show(id){
     ["home","start","setup","quiz","end","wrongs","boardScreen","pend","achScreen","mapScreen","mqScreen","tqScreen","statScreen","settingsScreen","kqScreen","rgScreen","mysScreen"].forEach(function(s){$(s).classList.toggle("hidden", s !== id)});
@@ -580,9 +580,9 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (!early) zaehle(state.quick ? "sofort" : MODE, true);
     entry = {name: state.name, lvl: state.key, n: ROUNDS, score: state.score, ms: state.ms, ts: Date.now()};
     var all = load();
-    if (!state.quick){all.push(entry); saveArr(KEY, all)}
+    if (!state.quick && entry.score > 0){all.push(entry); saveArr(KEY, all)}
     if (MODE !== "duel") checkRound(); else duelRound(early);
-    $("quickBox").classList.toggle("hidden", !state.quick || !!early);
+    $("quickBox").classList.toggle("hidden", !state.quick || !!early || state.score === 0);
     $("endHome").classList.toggle("hidden", !state.quick);
     $("boardBox").classList.toggle("hidden", !!state.quick);
     $("endWho").textContent = (state.quick ? _t("Flaggen-Quiz") : state.name) + (early ? _t(" (abgebrochen)") : "");
@@ -621,7 +621,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     show("end");
     if (state.quick){
       $("quickName").value = sessName; syncQuick();
-      if (!early) quickRank(entry);
+      if (!early && state.score > 0) quickRank(entry);
       return;
     }
     postEntry();
@@ -655,9 +655,9 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("quickSave").addEventListener("click", quickSave);
   function postEntry(){
     if (DB_URL){
-      postScore(entry).then(function(){
+      (entry.score > 0 ? postScore(entry) : Promise.resolve()).then(function(){
         fetchBoard(function(list, online){
-          if (online && !list.some(function(e){return e.ts === entry.ts && e.name === entry.name})) list.push(entry);
+          if (online && entry.score > 0 && !list.some(function(e){return e.ts === entry.ts && e.name === entry.name})) list.push(entry);
           boardData = list; updateRank(); renderFilters(); renderRows();
           $("boardHint").textContent = online
             ? _t("Gemeinsame Bestenliste. Gleich viele richtig? Dann gewinnt die schnellere Zeit.")
@@ -1165,6 +1165,30 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     cx = v.x + (((cx - v.x) % W) + W) % W;
     return cx > v.x + v.w * edge && cx < v.x + v.w * (1 - edge) && cy > v.y + v.h * edge && cy < v.y + v.h * (1 - edge);
   }
+  /* Laptop: Karte links, Frage rechts. Maße passen zu "Laptop" in style.css */
+  var WIDE = window.matchMedia ? matchMedia("(min-width:900px) and (hover:hover) and (pointer:fine)") : {matches: false};
+  function wideAsp(){return (Math.min(1240, document.documentElement.clientWidth) - 408) / Math.max(420, window.innerHeight - 98)}
+  function mapFitAsp(m, svgId, narrow, apply){
+    var asp = WIDE.matches ? wideAsp() : narrow();
+    if (!m.vb || $(svgId).parentNode.offsetParent === null || Math.abs(asp - m.asp) < .002) return;
+    flyStop(m);
+    function re(v){
+      var w = v.w, h = w / asp; if (h > MAPD.H){h = MAPD.H; w = h * asp} if (w > MAPD.W){w = MAPD.W; h = w / asp}
+      return {x: (((v.x + v.w / 2 - w / 2) % MAPD.W) + MAPD.W) % MAPD.W, y: Math.max(0, Math.min(MAPD.H - h, v.y + v.h / 2 - h / 2)), w: w, h: h};
+    }
+    var full = m.vb.h > MAPD.H - 1; m.vb = re(full ? {x: m.vb.x + m.vb.w / 2 - 1e3, y: 0, w: 2e3, h: MAPD.H} : m.vb);
+    if (m.vb0) m.vb0 = re(m.vb0.h > MAPD.H - 1 ? {x: m.vb0.x + m.vb0.w / 2 - 1e3, y: 0, w: 2e3, h: MAPD.H} : m.vb0);
+    m.asp = asp; $(svgId).style.aspectRatio = String(asp); apply();
+  }
+  window.addEventListener("resize", function(){
+    mapFitAsp(mq, "mqSvg", mqNarrow, mqApplyVB);
+    mapFitAsp(tq, "tqSvg", function(){return qAsp(tq.reg === 0, 560)}, tqApplyVB);
+    mapFitAsp(kq, "kqSvg", function(){return qAsp(kq.reg === 0, 600)}, kqApplyVB);
+  });
+  function mqNarrow(){
+    var bw = Math.min(window.innerWidth, 430) - 40, asp = Math.max(.7, Math.min(1.7, bw / Math.max(220, window.innerHeight - 380)));
+    return mq.reg === 0 ? Math.max(asp, 1.0) : asp;
+  }
   function flyStop(m){m.fly = (m.fly || 0) + 1}
   function flyTo(m, to, apply){
     flyStop(m);
@@ -1269,8 +1293,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
     mq.t0 = Date.now(); if (!mq.prac) zaehle("mq");
     mq.q = shuf(mq.prac ? mqPool(0).filter(function(f){return loadArr("flaggen-falsch-mq").indexOf(f.code) >= 0}) : mqPool(mq.reg)).slice(0, 10); mq.i = 0; mq.ok = 0; mq.wrong = [];
-    var bw = Math.min(window.innerWidth, 430) - 40, asp = Math.max(.7, Math.min(1.7, bw / Math.max(220, window.innerHeight - 380)));
-    if (mq.reg === 0) asp = Math.max(asp, 1.0);
+    var asp = WIDE.matches ? wideAsp() : mqNarrow();
     mq.asp = asp; $("mqSvg").style.aspectRatio = String(asp);
     if (mq.reg === 0){var ww = MAPD.H * asp; mq.vb = {x: ((mp(10, 0)[0] - ww / 2) % MAPD.W + MAPD.W) % MAPD.W, y: 0, w: ww, h: MAPD.H}}
     else {
@@ -1502,7 +1525,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       return tq.reg === 0 || f.c === ["", "eu", "as", "af", "na", "sa", "oc"][tq.reg];
     });
     tq.t = shuf(tq.prac ? pool.filter(function(f){return loadArr("flaggen-falsch-tq").indexOf(f.code) >= 0}) : pool).slice(0, 10); tq.found = {}; tq.over = false;
-    var asp = qAsp(tq.reg === 0, 560);
+    var asp = WIDE.matches ? wideAsp() : qAsp(tq.reg === 0, 560);
     tq.asp = asp; $("tqSvg").style.aspectRatio = String(asp);
     if (tq.reg === 0){var ww = MAPD.H * asp; tq.vb = {x: ((mp(10, 0)[0] - ww / 2) % MAPD.W + MAPD.W) % MAPD.W, y: 0, w: ww, h: MAPD.H}}
     else {
@@ -1745,7 +1768,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (!ch.length) return;
     kq.chains = ch; kq.i = 0; kq.results = [];
     zaehle("kq");
-    var asp = qAsp(kq.reg === 0, 600);
+    var asp = WIDE.matches ? wideAsp() : qAsp(kq.reg === 0, 600);
     kq.asp = asp; $("kqSvg").style.aspectRatio = String(asp);
     if (kq.reg === 0){var ww = MAPD.H * asp; kq.vb = {x: ((mp(10, 0)[0] - ww / 2) % MAPD.W + MAPD.W) % MAPD.W, y: 0, w: ww, h: MAPD.H}}
     else {
@@ -1785,7 +1808,11 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     kqUpdate();
     kqFly(kqShortest(ch.s, ch.t) || [ch.s, ch.t]);
   }
-  function kqFly(codes){flyTo(kq, landView(codes, kq.asp, 1.35, MAPD.W / 9), kqApplyVB)}
+  /* sehr breite Länder (Russland, Kanada …) zwischen Start und Ziel nicht mit einrechnen, sonst wird alles winzig */
+  function kqFly(codes){
+    var ch = kq.chains[kq.i];
+    flyTo(kq, landView(codes.filter(function(c){return c === ch.s || c === ch.t || landBox(c).w < 150}), kq.asp, 1.35, MAPD.W / 9), kqApplyVB);
+  }
   function kqUpdate(){
     $("kqSteps").textContent = kq.steps + (kq.steps === 1 ? _t(" Schritt") : _t(" Schritte"));
     kqChips(); kqPaint();
@@ -1817,7 +1844,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (hit){
       touchStreak(); kq.path.push(hit.code); kq.steps++; $("kqIn").value = ""; fb.textContent = ""; fb.className = "mqfb";
       if (hit.code === ch.t) kqFinishChain(false); else kqUpdate();
-      if (!landSeen(kq, hit.code, .04)) kqFly(kq.path.concat([ch.t]));
+      if (landBox(hit.code).w < 150 && !landSeen(kq, hit.code, .04)) kqFly(kq.path.concat([ch.t]));
       return;
     }
     FLAGS.forEach(function(f){if (!any && tqMatch(f, inp, !force)) any = f});
@@ -2249,8 +2276,8 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       S.hist = (S.hist || []).filter(function(h){return h.d !== mysDayNo()}).concat([{d: mysDayNo(), code: res.code, won: won, pts: pts, st: res.st}]).slice(-7);
       objSet(KEYMYS, S);
       var e = {name: sessName, lvl: "Y" + mysDayNo(), n: res.st, score: pts, ms: res.ms, ts: Date.now()};
-      res.entry = e; S.lastRes = res; objSet(KEYMYS, S);
-      var loc = load(); loc.push(e); saveArr(KEY, loc.slice(-300)); if (DB_URL) postScore(e);
+      if (pts > 0){res.entry = e; S.lastRes = res; objSet(KEYMYS, S)}
+      if (pts > 0){var loc = load(); loc.push(e); saveArr(KEY, loc.slice(-300)); if (DB_URL) postScore(e)}
     }
     mysShowEnd(false);
   }

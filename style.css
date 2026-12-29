@@ -459,3 +459,21 @@ button,input,select{font-family:inherit;color:inherit}
 .qname button{height:54px;border:0;border-radius:16px;background:#15803D;color:#fff;font-size:17px;font-weight:800;padding:0 18px;cursor:pointer}
 .qname button:disabled{opacity:.45;cursor:not-allowed}
 @media (max-height:700px){#home .hero.hb p{display:none}#home .now b{display:inline}#home .now small{display:inline;margin-left:8px}#home .btn,#home .duo .btn{height:46px}}
+
+/* Laptop: Karte groß links, Frage und Knöpfe rechts (Maße passen zu wideAsp in app.js) */
+@media (min-width:900px) and (hover:hover) and (pointer:fine){
+.app:has(#mqPlay:not(.hidden)):has(#mqScreen:not(.hidden)),.app:has(#tqPlay:not(.hidden)):has(#tqScreen:not(.hidden)),.app:has(#kqPlay:not(.hidden)):has(#kqScreen:not(.hidden)){max-width:1240px}
+.app:has(#mapScreen:not(.hidden)){--mw:min(1240px,max(760px,calc((100vh - 350px)*2.55)));max-width:var(--mw)}
+.app:has(#mqPlay:not(.hidden)):has(#mqScreen:not(.hidden)) .homebtn,.app:has(#tqPlay:not(.hidden)):has(#tqScreen:not(.hidden)) .homebtn,.app:has(#kqPlay:not(.hidden)):has(#kqScreen:not(.hidden)) .homebtn{left:max(20px,calc(50% - 600px))}
+.app:has(#mapScreen:not(.hidden)) .homebtn{left:max(20px,calc(50% - var(--mw)/2 + 20px))}
+#mqPlay:not(.hidden),#tqPlay:not(.hidden),#kqPlay:not(.hidden){display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:repeat(12,auto) 1fr;column-gap:28px!important;row-gap:14px;flex:none}
+#mqPlay>*,#tqPlay>*,#kqPlay>*{grid-column:2;min-width:0}
+#mqPlay>.mapbox,#tqPlay>.mapbox,#kqPlay>.mapbox{grid-column:1;grid-row:1/span 13;height:max(420px,calc(100vh - 98px))}
+#mqPlay>div[style*="flex:1"],#tqPlay>div[style*="flex:1"],#kqPlay>div[style*="flex:1"]{display:none}
+#mqSvg,#tqSvg,#kqSvg{height:100%}
+#mqPlay>.mini,#tqPlay>.mini,#kqPlay>.mini{justify-self:start}
+#mapScreen .hero{display:none}
+#tqPlay .tqrow input,#kqPlay .tqrow input{font-size:16px;padding:0 13px}
+#tqPlay .tqrow .btn,#kqPlay .tqrow .btn{width:66px;padding:0}
+#mapLegend{grid-template-columns:repeat(4,1fr)}
+}
