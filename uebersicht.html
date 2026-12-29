@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Übersicht – Geo Quiz</title>
+<style>
+:root{--bg:#FBF6EE;--ink:#3B2417;--muted:#7A5A44;--o:#C2410C;--soft:#F6E4D0;--track:#EADCC9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 40px}
+h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-1px}
+h2{margin:0 0 12px;font-size:17px}
+.m{color:var(--muted)}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+button{font:inherit;font-weight:700;border:0;cursor:pointer;background:var(--soft);color:#9A3412;border-radius:99px;padding:11px 20px}
+button:hover{background:var(--track)}button:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+.w{width:100%;margin-top:12px}
+.k{background:#fff;border-radius:22px;padding:18px 20px;box-shadow:0 4px 14px rgba(20,33,61,.07);min-width:0}
+.t{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:14px}
+.t b{display:block;font-size:34px;letter-spacing:-1px;color:var(--o);line-height:1.2}
+.t span{color:var(--muted);font-size:14px}
+.g{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;align-items:start}
+.st{display:grid;gap:14px;min-width:0}
+.cs{display:flex;gap:6px;align-items:flex-end}
+.col{flex:1;min-width:0;text-align:center}
+.col i{font-style:normal;font-weight:700;font-size:12px;display:block;height:17px}
+.col u{display:block;background:var(--o);border-radius:5px 5px 0 0}
+.col u.z{background:var(--track)}
+.col s{text-decoration:none;font-size:11px;color:var(--muted);display:block;margin-top:5px;white-space:nowrap}
+.r,.n{display:grid;gap:8px;padding:8px 0;border-top:1px solid var(--track);align-items:center}
+.r{grid-template-columns:48px 1fr 1.3fr 62px 48px}
+.n{grid-template-columns:1fr 34px 1.2fr 1.1fr;font-size:14px}
+.n.h{border:0;color:var(--muted);font-size:13px}
+.r b,.n b{overflow-wrap:anywhere}
+.r em{font-style:normal;text-align:right;font-weight:800}
+.r .z{text-align:right;color:var(--muted)}
+.d{padding:12px 0 6px;color:var(--o);font-weight:800}
+.q{display:grid;grid-template-columns:130px 1fr 34px;gap:10px;align-items:center;padding:4px 0;font-size:14px}
+.q u{display:block;height:14px;border-radius:0 5px 5px 0;background:var(--o)}
+.q b{text-align:right}
+@media(max-width:800px){.g{grid-template-columns:minmax(0,1fr)}.t{grid-template-columns:1fr 1fr}.r{grid-template-columns:44px 1fr 1.2fr 54px;font-size:14px}.r .z{display:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="hd"><div><h1>Übersicht</h1><span class="m" id="stand" aria-live="polite">Lädt …</span></div><button type="button" id="neu">Aktualisieren</button></div>
+<div id="inh" hidden>
+<div class="t" id="kacheln"></div>
+<div class="g">
+<div class="st">
+<div class="k"><h2>Letzte Runden</h2><div id="runden"></div><button type="button" class="w" id="mehrR">Mehr anzeigen</button></div>
+<div class="k"><h2>Namen</h2><div class="n h"><span>Name</span><span>Rd.</span><span>Zuletzt</span><span>Spielt am meisten</span></div><div id="namen"></div><button type="button" class="w" id="mehrN">Mehr anzeigen</button></div>
+</div>
+<div class="st">
+<div class="k"><h2>Runden pro Tag (letzte 14 Tage)</h2><div class="cs" id="tage"></div></div>
+<div class="k"><h2>Beliebteste Quizze</h2><div id="quizze"></div></div>
+<div class="k"><h2>Zu welcher Uhrzeit gespielt wird</h2><div class="cs" id="zeiten" style="gap:3px"></div></div>
+</div>
+</div>
+</div>
+</main>
+<script>
+(function(){
+  "use strict";
+  // Zeigt nur, was auch in der öffentlichen Bestenliste steht.
+  var URL_ = "https://flaggenquiz-62e39-default-rtdb.europe-west1.firebasedatabase.app/scores.json?orderBy=%22%24key%22&limitToLast=1000";
+  // Neue Quizze hier eintragen (Anfangsbuchstabe von "lvl")
+  var QUIZ = {H: "Hauptstadt-Quiz", P: "Einwohner-Quiz", D: "Vergleichs-Quiz", T: "Länder-Quiz", M: "Karten-Quiz", Y: "Mystery-Land", R: "Länder-Ranking", K: "Länder-Kette"};
+  var L = [], zR = 12, zN = 10;
+  function $(i){return document.getElementById(i)}
+  function esc(s){return String(s).replace(/[&<>"']/g, function(c){return "&#" + c.charCodeAt(0) + ";"})}
+  function quiz(e){return QUIZ[String(e.lvl).charAt(0)] || "Flaggen-Quiz"}
+  function tag(t){var d = new Date(t); d.setHours(0, 0, 0, 0); return d}
+  function vor(n){var d = tag(Date.now()); d.setDate(d.getDate() - n); return d}
+  function tagName(t){var x = +tag(t); return x === +vor(0) ? "Heute" : x === +vor(1) ? "Gestern" : new Date(t).toLocaleDateString("de-DE", {weekday: "short", day: "numeric", month: "long", year: "numeric"})}
+  function uhr(t){return new Date(t).toLocaleTimeString("de-DE", {hour: "2-digit", minute: "2-digit"})}
+  function zuletzt(t){var x = +tag(t); return x === +vor(0) ? "heute " + uhr(t) : x === +vor(1) ? "gestern " + uhr(t) : new Date(t).toLocaleDateString("de-DE", {day: "2-digit", month: "2-digit", year: "numeric"})}
+  function dauer(ms){var s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2)}
+  function erg(e){var c = String(e.lvl).charAt(0); return c === "Y" || c === "K" ? e.score + " P" : e.score + "/" + e.n}
+  function key(e){return e.name.trim().toLowerCase()}
+  function anzNamen(a){var o = {}; a.forEach(function(e){o[key(e)] = 1}); return Object.keys(o).length}
+  function saeulen(l){var m = Math.max.apply(null, l.map(function(x){return x[1]}).concat(1));
+    return l.map(function(x){return '<div class="col" title="' + x[2] + ": " + x[1] + '"><i>' + (x[1] || "") + '</i><u class="' + (x[1] ? "" : "z") + '" style="height:' + (x[1] ? Math.max(4, x[1] / m * 110) : 2) + 'px"></u><s>' + x[0] + "</s></div>"}).join("")}
+  function zeig(){
+    var heute = L.filter(function(e){return e.ts >= +vor(0)}), woche = L.filter(function(e){return e.ts >= +vor(6)});
+    $("kacheln").innerHTML = [[heute.length, "Runden heute"], [anzNamen(heute), "Namen heute"], [woche.length, "Runden in 7 Tagen"], [L.length, (L.length >= 1000 ? "letzte Runden" : "Runden insgesamt") + ", " + anzNamen(L) + " Namen"]]
+      .map(function(x){return '<div class="k"><b>' + x[0] + "</b><span>" + x[1] + "</span></div>"}).join("");
+    var alt = "";
+    $("runden").innerHTML = L.slice(0, zR).map(function(e){var t = tagName(e.ts), h = t !== alt ? '<div class="d">' + t + "</div>" : ""; alt = t;
+      return h + '<div class="r"><span class="m">' + uhr(e.ts) + "</span><b>" + esc(e.name) + "</b><span>" + quiz(e) + "</span><em>" + esc(erg(e)) + '</em><span class="z">' + dauer(e.ms) + "</span></div>"}).join("") || '<p class="m">Noch keine Runden.</p>';
+    $("mehrR").hidden = L.length <= zR;
+    var N = {}; L.forEach(function(e){var k = key(e), x = N[k] || (N[k] = {name: e.name, r: 0, ts: e.ts, q: {}}); x.r++; x.q[quiz(e)] = (x.q[quiz(e)] || 0) + 1});
+    var nl = Object.keys(N).map(function(k){return N[k]});   // schon nach zuletzt gespielt sortiert
+    nl.sort(function(a, b){return b.ts - a.ts});
+    $("namen").innerHTML = nl.slice(0, zN).map(function(x){var q = Object.keys(x.q).sort(function(a, b){return x.q[b] - x.q[a]})[0];
+      return '<div class="n"><b>' + esc(x.name) + "</b><b>" + x.r + '</b><span class="m">' + zuletzt(x.ts) + "</span><span>" + q + "</span></div>"}).join("");
+    $("mehrN").hidden = nl.length <= zN;
+    var T = []; for (var i = 13; i >= 0; i--){var a = +vor(i), b = +vor(i - 1); T.push([vor(i).getDate() + ".", L.filter(function(e){return e.ts >= a && e.ts < b}).length, vor(i).toLocaleDateString("de-DE")])}
+    $("tage").innerHTML = saeulen(T);
+    var Q = {"Flaggen-Quiz": 0}; Object.keys(QUIZ).forEach(function(k){Q[QUIZ[k]] = 0}); L.forEach(function(e){Q[quiz(e)]++});
+    var ql = Object.keys(Q).sort(function(a, b){return Q[b] - Q[a]}), mx = Math.max(1, Q[ql[0]]);
+    $("quizze").innerHTML = ql.map(function(k){return '<div class="q"><span>' + k + '</span><u style="width:' + (Q[k] ? Math.max(2, Q[k] / mx * 100) : 0) + '%"></u><b>' + Q[k] + "</b></div>"}).join("");
+    var H = []; for (var h = 0; h < 24; h++) H.push([h % 3 ? "&nbsp;" : h, 0, h + " Uhr"]); L.forEach(function(e){H[new Date(e.ts).getHours()][1]++});
+    $("zeiten").innerHTML = saeulen(H);
+    $("inh").hidden = false;
+  }
+  function lade(){
+    $("neu").disabled = true;
+    fetch(URL_, {cache: "no-store"}).then(function(r){if (!r.ok) throw r.status; return r.json()}).then(function(o){
+      L = Object.keys(o || {}).map(function(k){return o[k]}).filter(function(e){return e && typeof e.name === "string" && e.lvl != null && isFinite(e.ts) && isFinite(e.ms)}).sort(function(a, b){return b.ts - a.ts});
+      zeig(); $("stand").textContent = "Stand " + new Date().toLocaleDateString("de-DE") + ", " + uhr(Date.now()) + " Uhr";
+    }).catch(function(){$("stand").textContent = "Laden hat nicht geklappt. Bitte noch einmal auf „Aktualisieren“ klicken."})
+      .then(function(){$("neu").disabled = false});
+  }
+  $("neu").addEventListener("click", lade);
+  $("mehrR").addEventListener("click", function(){zR += 25; zeig()});
+  $("mehrN").addEventListener("click", function(){zN += 25; zeig()});
+  lade();
+})();
+</script>
+</body>
+</html>
