@@ -2171,6 +2171,33 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     $("mysPcBar").innerHTML = cnt.map(function(x, k){return '<i class="' + (k === me.n - 1 ? "me" : "") + '" style="flex:' + Math.max(x, .3) + '"></i>'}).join("");
     $("mysPcS").innerHTML = _t("Hinweise bis zur Lösung: ") + "1 · 2 · 3 · 4 · 5 (" + _t("du") + ": <b>" + me.n + "</b>)";
   }
+  /* Ergebnis teilen: verrät nur, beim wievielten Hinweis das Land erkannt wurde, nie das Land selbst */
+  function mysShareText(){
+    var r = mys.res, d = new Date(mysDayNo() * 864e5), dd = d.getUTCDate(), mm = d.getUTCMonth() + 1, q = "", i;
+    var dt = LANG === "en" ? d.toLocaleDateString("en-GB", {day: "numeric", month: "short", timeZone: "UTC"}) : (dd < 10 ? "0" : "") + dd + "." + (mm < 10 ? "0" : "") + mm + ".";
+    for (i = 1; i <= 5; i++) q += !r.won ? "\uD83D\uDFE5" : i < r.st ? "\uD83D\uDFE8" : i === r.st ? "\uD83D\uDFE9" : "\u2B1C";
+    return _t("Mystery-Land vom ") + dt + " \uD83C\uDF0D\n" + q + " " + r.pts + _t(" Punkte") + "\n" + (r.won ? _t(r.pts >= 500 ? "Schaffst du das auch?" : "Schaffst du mehr?") : _t("Schaffst du es?")) + "\nhttps://geoquizzer.de/?ref=teilen#mystery";
+  }
+  var mysShareTm = 0;
+  function mysShareReset(){clearTimeout(mysShareTm); $("mysShareT").textContent = _t("Ergebnis teilen")}
+  function mysCopy(txt){
+    function done(ok){
+      $("mysShareT").textContent = ok ? _t("Kopiert! Jetzt einfügen") : _t("Kopieren hat nicht geklappt");
+      clearTimeout(mysShareTm); mysShareTm = setTimeout(mysShareReset, 2500);
+    }
+    function alt(){
+      var ta = document.createElement("textarea"), ok = false; ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+      try{ok = document.execCommand("copy")}catch(e){} document.body.removeChild(ta); done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function(){done(true)}, alt); else alt();
+  }
+  function mysShare(){
+    if (!mys.daily || !mys.res) return;
+    var txt = mysShareText(), touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+    if (touch && navigator.share) navigator.share({text: txt}).catch(function(e){if (!e || e.name !== "AbortError") mysCopy(txt)});
+    else mysCopy(txt);
+  }
   function mysShowEnd(again){
     var t = mys.t, r = mys.res, won = !!r.won;
     mysOutline($("mysOlEnd"), $("mysOlEndP"), t.code);
@@ -2183,6 +2210,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     $("mysBoardBox").classList.toggle("hidden", !mys.daily); $("mysCdBox").classList.toggle("hidden", !mys.daily);
     $("mysPc").classList.add("hidden");
     $("mysAgain").classList.toggle("hidden", mys.daily);
+    $("mysShare").classList.toggle("hidden", !mys.daily); mysShareReset();
     var me = mys.daily ? (r.entry || null) : null;
     if (mys.daily){
       mysRows(load(), me);
@@ -2245,6 +2273,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("mysGive").addEventListener("click", function(){if (mys.t && !mys.done) mysFinish(false)});
   $("mysCancel").addEventListener("click", function(){mys.done = true; mysSync(); mysView("mysStart")});
   $("mysAgain").addEventListener("click", function(){mysStart(false)});
+  $("mysShare").addEventListener("click", mysShare);
   $("mysMenu").addEventListener("click", function(){show("home")});
 
   /* ===== Statistik ===== */

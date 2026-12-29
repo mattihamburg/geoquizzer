@@ -176,6 +176,8 @@ button,input,select{font-family:inherit;color:inherit}
 .btn:active{filter:brightness(.92)}
 .btn:disabled{background:#DCC6AE;cursor:not-allowed}
 #openAch{background:var(--blue);color:#fff}
+.btn.share{display:flex;align-items:center;justify-content:center;gap:10px;background:#15803D;color:#fff}
+.btn.share.hidden{display:none}
 .btn.ghost{background:var(--blue-soft);color:var(--blue-ink)}
 .btn.ghost:disabled{background:var(--blue-soft);color:#C9A98C;cursor:not-allowed}
 .mini{
