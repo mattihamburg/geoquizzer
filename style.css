@@ -48,7 +48,8 @@ button,input,select{font-family:inherit;color:inherit}
   display:flex;align-items:center;height:48px;padding:0 18px;background:var(--card);border:3px solid transparent;
   border-radius:999px;box-shadow:0 4px 14px rgba(20,33,61,.07);font-size:16px;font-weight:700;white-space:nowrap;
 }
-.po input:checked + span{border-color:var(--blue);background:var(--blue-soft);color:var(--blue-ink)}
+.po input:checked + span{border-color:var(--blue);background:var(--blue);color:#fff}
+[data-theme="dark"] .po input:checked + span{color:#1B0F3A}
 .po input:focus-visible + span{outline:3px solid var(--blue);outline-offset:2px}
 
 /* Quiz */

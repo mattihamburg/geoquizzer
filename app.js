@@ -1137,6 +1137,51 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       return ri === 0 || f.c === ["", "eu", "as", "af", "na", "sa", "oc"][ri];
     });
   }
+  /* Hauptgebiet eines Landes auf der Karte (größte Fläche, ohne ferne Inseln) */
+  var landBB = {};
+  function landBox(code){
+    if (landBB[code]) return landBB[code];
+    var d = MAPD.paths[code], dot = MAPD.dots[code], b;
+    if (d){
+      var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d.slice(0, d.search(/z/i) + 1));
+      var sv = document.createElementNS("http://www.w3.org/2000/svg", "svg"); sv.setAttribute("style", "position:absolute;width:0;height:0;visibility:hidden");
+      sv.appendChild(p); document.body.appendChild(sv); var g = p.getBBox(); document.body.removeChild(sv);
+      b = {x: g.x, y: g.y, w: g.width, h: g.height};
+    } else b = {x: dot[0] - 2, y: dot[1] - 2, w: 4, h: 4};
+    return (landBB[code] = b);
+  }
+  /* Kartenausschnitt, der alle Länder zeigt (auch über die Datumsgrenze hinweg) */
+  function landView(codes, asp, pad, minW){
+    var W = MAPD.W, b0 = landBox(codes[0]), mid = b0.x + b0.w / 2, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    codes.forEach(function(c){
+      var b = landBox(c), sh = Math.round((mid - b.x - b.w / 2) / W) * W;
+      x0 = Math.min(x0, b.x + sh); x1 = Math.max(x1, b.x + sh + b.w); y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y + b.h);
+    });
+    var w = Math.min(W, MAPD.H * asp, Math.max(minW, (x1 - x0) * pad, (y1 - y0) * pad * asp)), h = w / asp;
+    return {x: (x0 + x1) / 2 - w / 2, y: Math.max(0, Math.min(MAPD.H - h, (y0 + y1) / 2 - h / 2)), w: w, h: h};
+  }
+  function landSeen(m, code, edge){
+    var v = m.vb, W = MAPD.W, b = landBox(code), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    cx = v.x + (((cx - v.x) % W) + W) % W;
+    return cx > v.x + v.w * edge && cx < v.x + v.w * (1 - edge) && cy > v.y + v.h * edge && cy < v.y + v.h * (1 - edge);
+  }
+  function flyStop(m){m.fly = (m.fly || 0) + 1}
+  function flyTo(m, to, apply){
+    flyStop(m);
+    var id = m.fly, W = MAPD.W, a = m.vb, t0 = 0, ms = 600;
+    var ac = a.x + a.w / 2, tc = to.x + to.w / 2; tc += Math.round((ac - tc) / W) * W; /* kürzester Weg um die Welt */
+    function at(k){
+      var w = a.w * Math.pow(to.w / a.w, k), h = w / m.asp, c = ac + (tc - ac) * k, cy = a.y + a.h / 2 + (to.y + to.h / 2 - a.y - a.h / 2) * k;
+      m.vb = {x: (((c - w / 2) % W) + W) % W, y: Math.max(0, Math.min(MAPD.H - h, cy - h / 2)), w: w, h: h}; apply();
+    }
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches){at(1); return}
+    requestAnimationFrame(function step(t){
+      if (m.fly !== id) return;
+      if (!t0) t0 = t;
+      var k = Math.min(1, (t - t0) / ms); at(k * k * (3 - 2 * k));
+      if (k < 1) requestAnimationFrame(step);
+    });
+  }
   function mqApplyVB(){
     var svg = $("mqSvg"), v = mq.vb; svg.setAttribute("viewBox", v.x + " " + v.y + " " + v.w + " " + v.h);
     setDots(svg, v);
@@ -1164,7 +1209,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       v.x = ((v.x % MAPD.W) + MAPD.W) % MAPD.W; v.y = Math.max(0, Math.min(MAPD.H - v.h, v.y)); return v;
     }
     function zoomQ(f, px, py){
-      var v = mq.vb, nw = v.w / f, nh = nw / mq.asp;
+      flyStop(mq); var v = mq.vb, nw = v.w / f, nh = nw / mq.asp;
       mq.vb = clampQ({x: v.x + (v.w - nw) * px, y: v.y + (v.h - nh) * py, w: nw, h: 0}); mqApplyVB();
     }
     $("mqIn").addEventListener("click", function(){zoomQ(1.6, .5, .5)});
@@ -1187,7 +1232,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       var dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy);
       if (moved < 6) return;
       var k = mq.vb.w / b.width; ptr[e.pointerId] = {x: e.clientX, y: e.clientY};
-      mq.vb = clampQ({x: mq.vb.x - dx * k, y: mq.vb.y - dy * k, w: mq.vb.w, h: 0}); mqApplyVB();
+      flyStop(mq); mq.vb = clampQ({x: mq.vb.x - dx * k, y: mq.vb.y - dy * k, w: mq.vb.w, h: 0}); mqApplyVB();
     });
     function upQ(e){
       var was = ptr[e.pointerId]; delete ptr[e.pointerId]; lastD = 0;
@@ -1240,7 +1285,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     mqView("mqPlay"); mqQ();
   }
   function mqQ(){
-    var f = mq.q[mq.i]; mq.done = false;
+    var f = mq.q[mq.i]; mq.done = false; flyStop(mq);
     if (mq.vb0) mq.vb = {x: mq.vb0.x, y: mq.vb0.y, w: mq.vb0.w, h: mq.vb0.h}; /* Karte pro Frage wieder auf die Startansicht */
     $("mqSvg").querySelectorAll(".mqok,.mqbad").forEach(function(e){e.classList.remove("mqok"); e.classList.remove("mqbad")});
     mqApplyVB();
@@ -1269,7 +1314,13 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       fb.textContent = _t("Leider falsch – das war ") + byCode(c).name + "."; fb.className = "mqfb bad";
     }
     $("mqSc").textContent = mq.ok + _t(" richtig");
-    clearTimeout(mq.adv); mq.adv = setTimeout(function(){if (mq.done && !$("mqPlay").classList.contains("hidden")) mqNext()}, c === f.code ? 900 : 1800);
+    var wait = 900;
+    if (c !== f.code){
+      wait = 1800;
+      var bx = landBox(f.code), sv = $("mqSvg").getBoundingClientRect(), px = Math.max(bx.w, bx.h) / mq.vb.w * sv.width;
+      if (!landSeen(mq, f.code, .08) || px < 12){flyTo(mq, landView([f.code], mq.asp, 1.6, Math.min(mq.vb.w, MAPD.W / 7)), mqApplyVB); wait = 2600}
+    }
+    clearTimeout(mq.adv); mq.adv = setTimeout(function(){if (mq.done && !$("mqPlay").classList.contains("hidden")) mqNext()}, wait);
   }
   function mqEnd(){
     if (!mq.prac) zaehle("mq", true);
@@ -1283,21 +1334,21 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     $("mqWrongBox").classList.toggle("hidden", mq.wrong.length === 0);
     $("mqWrong").innerHTML = "";
     mq.wrong.forEach(function(w){var d = document.createElement("div"); d.textContent = w; $("mqWrong").appendChild(d)});
-    $("mqBoardT").textContent = _t("Rangliste – ") + MAPREG[mq.reg][0];
+    $("mqBoardT").textContent = _t("Bestenliste – ") + MAPREG[mq.reg][0];
     var me = null;
     if (mq.ok > 0 && !mq.prac){
       me = {name: sessName, lvl: "M" + mq.reg, n: n, score: mq.ok, ms: Date.now() - mq.t0, ts: Date.now()};
       var loc = load(); loc.push(me); saveArr(KEY, loc.slice(-300));
     }
     mqRows(load(), me);
-    $("mqHint").textContent = DB_URL ? _t("Rangliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
+    $("mqHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
     mqView("mqEnd");
     if (DB_URL){
       (me ? postScore(me) : Promise.resolve()).then(function(){
         fetchBoard(function(list, online){
           if (me && online && !list.some(function(e){return e.ts === me.ts && e.name === me.name})) list.push(me);
           mqRows(list, me);
-          $("mqHint").textContent = online ? _t("Gemeinsame Rangliste. Gleich viele Treffer? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
+          $("mqHint").textContent = online ? _t("Gemeinsame Bestenliste. Gleich viele Treffer? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
         });
       });
     }
@@ -1346,10 +1397,17 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (!tqAllNames){tqAllNames = []; FLAGS.forEach(function(f){tqAliasList(f).forEach(function(n){tqAllNames.push(n)})})}
     return tqAllNames.some(function(n){return n.length > inp.length && n.indexOf(inp) === 0});
   }
+  function tqKnown(inp){tqIsPrefix(inp); return tqAllNames.indexOf(inp) >= 0}
+  function tqLand(inp){
+    var h = null;
+    FLAGS.forEach(function(f){if (!h && tqMatch(f, inp, true)) h = f});
+    if (!h) FLAGS.forEach(function(f){if (!h && tqMatch(f, inp)) h = f});
+    return h;
+  }
   function tqMatch(f, inp, exact){
     return tqAliasList(f).some(function(n){
       if (n === inp) return true;
-      if (exact) return false;
+      if (exact || tqKnown(inp)) return false; /* „Irland“ ist kein Tippfehler für „Island“ */
       var tol = n.length >= 10 ? 2 : n.length >= 6 ? 1 : 0;
       return tol > 0 && Math.abs(n.length - inp.length) <= tol && lev(n, inp) <= tol;
     });
@@ -1482,8 +1540,9 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       tqCount();
       if (Object.keys(tq.found).length === tq.t.length) tqFinish();
     } else if (force){
-      var dup = tq.t.some(function(f){return tq.found[f.code] && tqMatch(f, inp)});
-      $("tqFb").textContent = dup ? _t("Das hast du schon.") : _t("Nicht dabei – oder falsch geschrieben.");
+      var dup = tq.t.some(function(f){return tq.found[f.code] && tqMatch(f, inp)}), other = dup ? null : tqLand(inp);
+      if (other) $("tqIn").value = "";
+      $("tqFb").textContent = dup ? _t("Das hast du schon.") : other ? other.name + _t(" ist hier nicht markiert.") : _t("Dieses Land kenne ich nicht. Ist es richtig geschrieben?");
       $("tqFb").className = "mqfb bad";
       var i = $("tqIn"); i.classList.remove("shake"); void i.offsetWidth; i.classList.add("shake");
     }
@@ -1516,21 +1575,21 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     $("tqMissBox").classList.toggle("hidden", miss.length === 0);
     $("tqMiss").innerHTML = "";
     miss.forEach(function(f){var c = document.createElement("span"); c.className = "miss"; c.textContent = f.name; $("tqMiss").appendChild(c)});
-    $("tqBoardT").textContent = _t("Rangliste – ") + MAPREG[tq.reg][0];
+    $("tqBoardT").textContent = _t("Bestenliste – ") + MAPREG[tq.reg][0];
     var entry2 = null;
     if (n > 0 && !tq.prac){
       entry2 = {name: sessName, lvl: "T" + tq.reg, n: tq.t.length, score: n, ms: el, ts: Date.now()};
       var loc = load(); loc.push(entry2); saveArr(KEY, loc.slice(-300));
     }
     tqRows(load(), entry2);
-    $("tqHint").textContent = DB_URL ? _t("Rangliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
+    $("tqHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
     tqView("tqEnd");
     if (DB_URL){
       (entry2 ? postScore(entry2) : Promise.resolve()).then(function(){
         fetchBoard(function(list, online){
           if (entry2 && online && !list.some(function(e){return e.ts === entry2.ts && e.name === entry2.name})) list.push(entry2);
           tqRows(list, entry2);
-          $("tqHint").textContent = online ? _t("Gemeinsame Rangliste. Gleich viele Länder? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
+          $("tqHint").textContent = online ? _t("Gemeinsame Bestenliste. Gleich viele Länder? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
         });
       });
     }
@@ -1569,7 +1628,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       v.x = ((v.x % MAPD.W) + MAPD.W) % MAPD.W; v.y = Math.max(0, Math.min(MAPD.H - v.h, v.y)); return v;
     }
     function zoomQ(f, px, py){
-      var v = kq.vb, nw = v.w / f, nh = nw / kq.asp;
+      flyStop(kq); var v = kq.vb, nw = v.w / f, nh = nw / kq.asp;
       kq.vb = clampQ({x: v.x + (v.w - nw) * px, y: v.y + (v.h - nh) * py, w: nw, h: 0}); kqApplyVB();
     }
     $("kqIn2").addEventListener("click", function(){zoomQ(1.6, .5, .5)});
@@ -1592,7 +1651,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       var dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy);
       if (moved < 6) return;
       var k = kq.vb.w / b.width; ptr[e.pointerId] = {x: e.clientX, y: e.clientY};
-      kq.vb = clampQ({x: kq.vb.x - dx * k, y: kq.vb.y - dy * k, w: kq.vb.w, h: 0}); kqApplyVB();
+      flyStop(kq); kq.vb = clampQ({x: kq.vb.x - dx * k, y: kq.vb.y - dy * k, w: kq.vb.w, h: 0}); kqApplyVB();
     });
     function upQ(e){
       var was = ptr[e.pointerId]; delete ptr[e.pointerId]; lastD = 0;
@@ -1724,7 +1783,9 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     $("kqIn").value = ""; $("kqFb").textContent = ""; $("kqFb").className = "mqfb";
     $("kqInRow").classList.remove("hidden"); $("kqTools").classList.remove("done"); $("kqNext").classList.add("hidden"); $("kqIdeal").classList.add("hidden");
     kqUpdate();
+    kqFly(kqShortest(ch.s, ch.t) || [ch.s, ch.t]);
   }
+  function kqFly(codes){flyTo(kq, landView(codes, kq.asp, 1.35, MAPD.W / 9), kqApplyVB)}
   function kqUpdate(){
     $("kqSteps").textContent = kq.steps + (kq.steps === 1 ? _t(" Schritt") : _t(" Schritte"));
     kqChips(); kqPaint();
@@ -1756,17 +1817,18 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (hit){
       touchStreak(); kq.path.push(hit.code); kq.steps++; $("kqIn").value = ""; fb.textContent = ""; fb.className = "mqfb";
       if (hit.code === ch.t) kqFinishChain(false); else kqUpdate();
+      if (!landSeen(kq, hit.code, .04)) kqFly(kq.path.concat([ch.t]));
       return;
     }
     FLAGS.forEach(function(f){if (!any && tqMatch(f, inp, !force)) any = f});
     if (any){
       $("kqIn").value = "";
       if (kq.path.indexOf(any.code) >= 0) fb.textContent = _t("Das hast du schon.");
-      else if (!kq.set[any.code]) fb.textContent = _t("Dieses Land liegt außerhalb der Region.");
+      else if (!kq.set[any.code]) fb.textContent = any.name + _t(" liegt außerhalb der Region.");
       else {kq.errs++; fb.textContent = any.name + _t(" grenzt nicht an ") + kqName(cur) + "."}
       fb.className = "mqfb bad";
     } else if (force){
-      fb.textContent = _t("Nicht dabei – oder falsch geschrieben."); fb.className = "mqfb bad";
+      fb.textContent = _t("Dieses Land kenne ich nicht. Ist es richtig geschrieben?"); fb.className = "mqfb bad";
     }
   }
   function kqEnd(){
@@ -1785,21 +1847,21 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       var b = document.createElement("b"); b.textContent = r.pts;
       d.appendChild(a); d.appendChild(b); L.appendChild(d);
     });
-    $("kqBoardT").textContent = _t("Rangliste – ") + MAPREG[kq.reg][0] + ", " + _t(["", "Leicht", "Mittel", "Schwer"][kq.diff]) + (kq.nob ? ", " + _t("ohne Grenzen") : "");
+    $("kqBoardT").textContent = _t("Bestenliste – ") + MAPREG[kq.reg][0] + ", " + _t(["", "Leicht", "Mittel", "Schwer"][kq.diff]) + (kq.nob ? ", " + _t("ohne Grenzen") : "");
     var me = null;
     if (tot > 0){
       me = {name: sessName, lvl: kqBoardKey(), n: kq.chains.length * 100, score: tot, ms: Date.now() - kq.t0, ts: Date.now()};
       var loc = load(); loc.push(me); saveArr(KEY, loc.slice(-300));
     }
     kqRows(load(), me);
-    $("kqHint2").textContent = DB_URL ? _t("Rangliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
+    $("kqHint2").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
     kqView("kqEnd");
     if (DB_URL){
       (me ? postScore(me) : Promise.resolve()).then(function(){
         fetchBoard(function(list, online){
           if (me && online && !list.some(function(e){return e.ts === me.ts && e.name === me.name})) list.push(me);
           kqRows(list, me);
-          $("kqHint2").textContent = online ? _t("Gemeinsame Rangliste. Gleich viele Punkte? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
+          $("kqHint2").textContent = online ? _t("Gemeinsame Bestenliste. Gleich viele Punkte? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
           if (me && postFail) $("kqHint2").textContent = "Speichern fehlgeschlagen: " + postFail;
         });
       });
@@ -1864,7 +1926,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     function toSetup(){
       var nm = nameEl.value.replace(/\s+/g, " ").trim(); if (!nm) return;
       sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
-      $(P + "Hello").textContent = _t("Hallo ") + nm; view(P + "Setup");
+      $(P + "Hello").textContent = _t("Hallo, ") + nm; view(P + "Setup");
     }
     nameEl.addEventListener("keydown", function(e){if (e.key === "Enter" && !next.disabled) toSetup()});
     next.addEventListener("click", toSetup);
@@ -2263,11 +2325,11 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var me = mys.daily ? (r.entry || null) : null;
     if (mys.daily){
       mysRows(load(), me);
-      $("mysHint").textContent = DB_URL ? _t("Rangliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
+      $("mysHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
       if (DB_URL) fetchBoard(function(list, online){
         if (me && online && !list.some(function(e){return e.ts === me.ts && e.name === me.name})) list.push(me);
         mysRows(list, me); mysPercentile(list, me);
-        $("mysHint").textContent = online ? _t("Gemeinsame Rangliste. Gleich viele Punkte? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
+        $("mysHint").textContent = online ? _t("Gemeinsame Bestenliste. Gleich viele Punkte? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.");
       });
     }
     mysView("mysEnd");
@@ -2278,7 +2340,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (!force && tqIsPrefix(inp)) return;
     var hit = null; FLAGS.forEach(function(f){if (!hit && tqMatch(f, inp, !force)) hit = f});
     var fb = $("mysFb");
-    if (!hit){if (force){fb.textContent = _t("Nicht dabei – oder falsch geschrieben."); fb.className = "mqfb bad"} return}
+    if (!hit){if (force){fb.textContent = _t("Dieses Land kenne ich nicht. Ist es richtig geschrieben?"); fb.className = "mqfb bad"} return}
     if (hit.code === mys.t.code){touchStreak(); $("mysIn").value = ""; mysFinish(true); return}
     $("mysIn").value = ""; $("mysSug").innerHTML = "";
     if (mys.tried[hit.code]){fb.textContent = hit.name + _t(" hast du schon probiert."); return}
@@ -2312,7 +2374,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     }
     fillB(load()); mysView("mysBoardV");
     $("mysBHint").textContent = DB_URL ? _t("Bestenliste wird geladen …") : _t("Die Liste liegt auf diesem Gerät.");
-    if (DB_URL) fetchBoard(function(list, online){fillB(list); $("mysBHint").textContent = online ? _t("Gemeinsame Rangliste. Gleich viele Punkte? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.")});
+    if (DB_URL) fetchBoard(function(list, online){fillB(list); $("mysBHint").textContent = online ? _t("Gemeinsame Bestenliste. Gleich viele Punkte? Dann gewinnt die schnellere Zeit.") : _t("Keine Verbindung: Es wird nur die Liste auf diesem Gerät gezeigt.")});
   });
   $("mysBoardBack").addEventListener("click", function(){mysView("mysStart")});
   $("mysIn").addEventListener("input", function(){mysSuggest(); mysGuess(false)});
