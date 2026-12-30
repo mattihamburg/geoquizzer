@@ -343,13 +343,13 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   /* Schritt 1: Name */
   function cleanName(){return $("name").value.replace(/\s+/g, " ").trim()}
   function syncNext(){$("toSetup").disabled = cleanName().length === 0}
-  /* Name bleibt, solange die Seite (dieser Tab) geöffnet ist */
+  /* Name bleibt auf diesem Gerät gespeichert, auch beim nächsten Besuch */
   var sessName = "";
-  try{ sessName = sessionStorage.getItem("flaggen-name") || "" }catch(e){}
+  try{ sessName = localStorage.getItem("flaggen-name") || "" }catch(e){}
   function toSetup(){
     var n = cleanName();
     if (!n) return;
-    sessName = n; try{ sessionStorage.setItem("flaggen-name", n) }catch(e){}
+    sessName = n; try{ localStorage.setItem("flaggen-name", n) }catch(e){}
     $("hello").textContent = _t("Hallo, ") + n;
     show("setup");
   }
@@ -729,7 +729,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var n = quickNameVal();
     if (!n || !entry || entry.name || !state.quick) return;
     entry.name = n; state.name = n;
-    sessName = n; try{ sessionStorage.setItem("flaggen-name", n) }catch(e){}
+    sessName = n; try{ localStorage.setItem("flaggen-name", n) }catch(e){}
     $("name").value = n; syncNext();
     var all = load(); all.push(entry); saveArr(KEY, all); boardData = all;
     try{ $("quickName").blur() }catch(e){}
@@ -1388,7 +1388,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function shuf(a){a = a.slice(); for (var i = a.length - 1; i > 0; i--){var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t} return a}
   function mqStart(){
     var nm = $("mqName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
-    sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
+    sessName = nm; try{ localStorage.setItem("flaggen-name", nm) }catch(e){}
     mq.q = shuf(mq.prac ? pracList("flaggen-falsch-mq") : mqPool(mq.reg)).slice(0, 10);
     if (!mq.q.length){mqView("mqStart"); return}
     mq.t0 = Date.now(); if (!mq.prac) zaehle("mq");
@@ -1623,7 +1623,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function tqFmt(ms){var t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ":" + ("0" + (t % 60)).slice(-2)}
   function tqStart(){
     var nm = $("tqName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
-    sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
+    sessName = nm; try{ localStorage.setItem("flaggen-name", nm) }catch(e){}
     var pool = FLAGS.filter(function(f){
       if (!MAPD.paths[f.code] && !(tq.reg > 0 && MAPD.dots[f.code])) return false;
       return tq.reg === 0 || f.c === ["", "eu", "as", "af", "na", "sa", "oc"][tq.reg];
@@ -1882,7 +1882,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   }
   function kqStart(){
     var nm = $("kqName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
-    sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
+    sessName = nm; try{ localStorage.setItem("flaggen-name", nm) }catch(e){}
     kq.t0 = Date.now();
     var list = kqAllowed(), used = {}, ch = [];
     for (var n = 0; n < KQN; n++){var c = kqPick(list, used); if (!c) break; used[c.s] = 1; used[c.t] = 1; ch.push(c)}
@@ -2081,7 +2081,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     nameEl.addEventListener("input", sync);
     function toSetup(){
       var nm = nameEl.value.replace(/\s+/g, " ").trim(); if (!nm) return;
-      sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
+      sessName = nm; try{ localStorage.setItem("flaggen-name", nm) }catch(e){}
       $(P + "Hello").textContent = _t("Hallo, ") + nm; view(P + "Setup");
     }
     nameEl.addEventListener("keydown", function(e){if (e.key === "Enter" && !next.disabled) toSetup()});
@@ -2294,7 +2294,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function rgOpen(){rgSetupUI(); rgShowBest(); FLOW_RG.open(); show("rgScreen")}
   function rgStart(){
     var nm = $("rgName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
-    sessName = nm; try{ sessionStorage.setItem("flaggen-name", nm) }catch(e){}
+    sessName = nm; try{ localStorage.setItem("flaggen-name", nm) }catch(e){}
     rg.cats = shuf(DCATS.map(function(x){return x[0]})).slice(0, RGN); rg.i = 0; rg.score = 0; rg.res = []; rg.t0 = Date.now();
     rgView("rgPlay"); rgRound(); zaehle("rg");
   }
@@ -2365,7 +2365,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   (function(){var e = $("mysBanDate"); if (e) e.textContent = _t("Heute · ") + mysDateTxt()})();
   function mysSetName(){
     var nm = $("mysName").value.replace(/\s+/g, " ").trim(); if (!nm) return false;
-    sessName = nm; try{sessionStorage.setItem("flaggen-name", nm)}catch(e){} return true;
+    sessName = nm; try{localStorage.setItem("flaggen-name", nm)}catch(e){} return true;
   }
   function mysStart(daily){
     if (daily){
