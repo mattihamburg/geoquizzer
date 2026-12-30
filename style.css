@@ -307,6 +307,11 @@ button,input,select{font-family:inherit;color:inherit}
 .allrow.hidden{display:none}
 .allrow svg{flex:none;transition:transform .2s}
 .allrow[aria-expanded="true"] svg{transform:rotate(180deg)}
+#tqLueck{height:46px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:9px;flex:none}
+#tqLueck.hidden{display:none}
+#tqSvg.open path.tqo,#tqSvg.open circle.tqo:not(.ring){fill:#F2A93B!important}
+#tqSvg.open .ring.tqo{stroke:#C2410C;stroke-opacity:1;stroke-width:1.8px}
+[data-theme="dark"] #tqSvg.open .ring.tqo{stroke:#F2A93B}
 #tqFound{max-height:min(34vh,260px);overflow-y:auto}
 .tqchips span{background:rgba(46,158,94,.18);color:var(--ok-ink);font-weight:800;font-size:14px;padding:6px 12px;border-radius:999px}
 .tqchips span.miss{background:rgba(214,69,69,.16);color:var(--bad-ink)}

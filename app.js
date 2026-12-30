@@ -1652,8 +1652,10 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       if (h > MAPD.H){h = MAPD.H; w = h * asp}
       tq.vb = {x: Math.max(0, Math.min(MAPD.W - w, cx - w / 2)), y: Math.max(0, Math.min(MAPD.H - h, cy - h / 2)), w: w, h: h};
     }
-    $("tqSvg").querySelectorAll("[data-c]").forEach(function(e){e.classList.remove("tqt"); e.classList.remove("tqf"); e.classList.remove("tqm")});
-    if (!tq.run) tq.t.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.add("tqt")})});
+    $("tqSvg").querySelectorAll("[data-c]").forEach(function(e){e.classList.remove("tqt"); e.classList.remove("tqf"); e.classList.remove("tqm"); e.classList.remove("tqo")});
+    /* tqt = markiert (10 Länder), tqo = noch offen (Alle Länder, farbig nur mit dem Knopf „Fehlende zeigen“) */
+    tq.t.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.add(tq.run ? "tqo" : "tqt")})});
+    $("tqLueck").classList.toggle("hidden", !tq.run); $("tqSvg").classList.remove("open");
     $("tqFound").innerHTML = ""; $("tqIn").value = ""; $("tqFb").textContent = ""; $("tqFb").className = "mqfb";
     tqApplyVB(); tqCount();
     tq.t0 = Date.now(); clearInterval(tq.tick); if (!tq.prac) zaehle("tq");
@@ -1662,7 +1664,14 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     }, 250); $("tqTime").textContent = "0:00"; $("tqTime").classList.remove("low");
     tqView("tqPlay");
   }
-  function tqCount(){$("tqCnt").textContent = Object.keys(tq.found).length + "/" + tq.t.length + _t(" gefunden")}
+  function tqCount(){
+    var n = Object.keys(tq.found).length, on = $("tqSvg").classList.contains("open");
+    $("tqCnt").textContent = n + "/" + tq.t.length + _t(" gefunden");
+    $("tqLueck").setAttribute("aria-pressed", String(on));
+    $("tqLueck").querySelector("span").textContent = (on ? _t("Fehlende ausblenden") : _t("Fehlende zeigen")) + " (" + (tq.t.length - n) + ")";
+  }
+  $("tqLueck").addEventListener("click", function(){$("tqSvg").classList.toggle("open"); tqCount()});
+  $("tqLueck").addEventListener("mousedown", function(e){e.preventDefault()}); /* Tastatur bleibt offen */
   function tqCheck(force){
     if (tq.over) return;
     var raw = $("tqIn").value, inp = tqNorm(raw);
@@ -1673,7 +1682,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     if (hit){
       touchStreak();
       tq.found[hit.code] = 1;
-      $("tqSvg").querySelectorAll('[data-c="' + hit.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.add("tqf")});
+      $("tqSvg").querySelectorAll('[data-c="' + hit.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.remove("tqo"); e.classList.add("tqf")});
       var c = document.createElement("span"); c.textContent = hit.name; if (tq.run) $("tqFound").insertBefore(c, $("tqFound").firstChild); else $("tqFound").appendChild(c);
       $("tqIn").value = ""; $("tqFb").textContent = _t("Richtig: ") + hit.name; $("tqFb").className = "mqfb ok";
       tqCount();
@@ -1716,7 +1725,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     }
     var miss = tq.t.filter(function(f){return !tq.found[f.code]});
     var tw = loadArr("flaggen-falsch-tq"); tq.t.forEach(function(f){var i = tw.indexOf(f.code); if (tq.found[f.code]){if (i >= 0) tw.splice(i, 1)} else if (i < 0 && !tq.run) tw.push(f.code)}); saveArr("flaggen-falsch-tq", tw);
-    miss.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.add("tqm")})});
+    miss.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.remove("tqo"); e.classList.add("tqm")})});
     $("tqRes").textContent = n + "/" + tq.t.length;
     $("tqResReg").textContent = MAPREG[tq.reg][0]; $("tqResTime").textContent = tqFmt(el); $("tqResBest").textContent = S.best[tqKey(tq.run)] + "/" + (tq.run ? tq.t.length : 10);
     /* fehlende Länder; bei „Alle Länder“ von A bis Z und zum Aufklappen */
