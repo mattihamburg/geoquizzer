@@ -2311,7 +2311,16 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   var MYS_CAND = ["ae","af","am","ao","ar","at","au","az","ba","bd","be","bf","bg","bj","bo","br","bs","bw","by","ca","cd","cf","cg","ch","ci","cl","cm","cn","co","cr","cu","cz","de","dk","do","dz","ec","ee","eg","er","es","et","fi","ga","gb","ge","gh","gn","gq","gr","gt","gy","hn","hr","hu","id","ie","in","iq","ir","is","it","jo","jp","ke","kg","kh","kp","kr","kz","la","lk","lr","lt","lv","ly","ma","md","mg","ml","mm","mn","mr","mw","mx","my","mz","na","ne","ng","ni","nl","no","np","om","pa","pe","pg","ph","pk","pl","pt","py","ro","rs","sa","sb","sd","se","sk","sl","sn","so","sr","ss","sy","td","tg","th","tj","tm","tn","tr","tz","ua","ug","uy","uz","ve","vn","ye","za","zm","zw"], KEYMYS = "flaggen-mys";
   var mys = {t: null, stage: 1, wrong: [], tried: {}, done: false, daily: false, t0: 0, bb: {}, last: ""};
   function mysStats(){return objGet(KEYMYS)}
-  function mysDayNo(){var d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)}
+  /* Land des Tages: wechselt für alle gleichzeitig um 0 Uhr deutscher Zeit, egal wo jemand spielt */
+  var berlinFmt = null;
+  try{berlinFmt = new Intl.DateTimeFormat("en-US", {timeZone: "Europe/Berlin", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric"})}catch(e){}
+  function berlinWall(t){
+    var o = {}, d = new Date(t);
+    if (!berlinFmt || !berlinFmt.formatToParts) return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds());
+    berlinFmt.formatToParts(d).forEach(function(p){o[p.type] = +p.value});
+    return Date.UTC(o.year, o.month - 1, o.day, o.hour % 24, o.minute, o.second);
+  }
+  function mysDayNo(){return Math.floor(berlinWall(Date.now()) / 864e5)}
   function mysHash(n){n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return n >>> 0}
   // Seit 30.12.2026 dabei; fürs Land des Tages erst ab diesem Tag, damit alte Tage gleich bleiben
   var MYS_NEU = ["ad","al","bi","bn","bt","bz","cv","cy","dj","fj","fr","gm","gw","ht","il","jm","km","kw","lb","lc","ls","lu","mc","me","mk","mu","nz","ps","qa","ru","rw","si","sm","st","sv","sz","tl","tt","us","va","vu","ws","xk"], MYS_NEU_AB = 20817;
@@ -2335,7 +2344,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var b = mysBBox(code), m = Math.max(b.w, b.h) * 1.08, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     svg.setAttribute("viewBox", (cx - m / 2) + " " + (cy - m / 2) + " " + m + " " + m); path.setAttribute("d", MAPD.paths[code]);
   }
-  function mysDateTxt(){return new Date().toLocaleDateString(LANG === "en" ? "en-GB" : "de-DE", {day: "numeric", month: "long"})}
+  function mysDateTxt(){return new Date(mysDayNo() * 864e5).toLocaleDateString(LANG === "en" ? "en-GB" : "de-DE", {day: "numeric", month: "long", timeZone: "UTC"})}
   function mysView(id){
     var sec = $("mysScreen"), all = ["mysStart", "mysPlay", "mysBoardV", "mysEnd"];
     sec.classList.toggle("playing", id !== "mysStart");
@@ -2377,7 +2386,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       var l = mysList(), p; do{p = byCode(l[Math.floor(Math.random() * l.length)])} while (mys.t && p.code === mys.t.code && l.length > 1);
       mys.t = p;
     }
-    mys.daily = daily; mys.stage = 1; mys.wrong = []; mys.tried = {}; mys.done = false; mys.t0 = Date.now(); mys.res = null;
+    mys.daily = daily; mys.stage = 1; mys.wrong = []; mys.tried = {}; mys.done = false; mys.t0 = Date.now(); mys.day = mysDayNo(); mys.res = null;
     mysOutline($("mysOl"), $("mysOlP"), mys.t.code);
     $("mysIn").value = ""; $("mysFb").textContent = ""; $("mysSug").innerHTML = "";
     mysRender(); mysView("mysPlay"); zaehle(daily ? "mys" : "mysUeb");
@@ -2400,18 +2409,20 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var pts = won ? mysPoints() : 0, res = {pts: pts, st: mys.stage, wr: mys.wrong.length, won: won, ms: Date.now() - mys.t0, code: mys.t.code};
     mys.res = res;
     if (mys.daily){
-      var S = mysStats();
-      S.games = (S.games || 0) + 1; S.solved = (S.solved || 0) + (won ? 1 : 0); S.pts = (S.pts || 0) + pts; S.lastDay = mysDayNo(); S.lastRes = res;
-      S.hist = (S.hist || []).filter(function(h){return h.d !== mysDayNo()}).concat([{d: mysDayNo(), code: res.code, won: won, pts: pts, st: res.st}]).slice(-7);
+      var S = mysStats(), day = mys.day; /* Tag, an dem die Runde begonnen hat */
+      S.games = (S.games || 0) + 1; S.solved = (S.solved || 0) + (won ? 1 : 0); S.pts = (S.pts || 0) + pts; S.lastDay = day; S.lastRes = res;
+      S.hist = (S.hist || []).filter(function(h){return h.d !== day}).concat([{d: day, code: res.code, won: won, pts: pts, st: res.st}]).slice(-7);
       objSet(KEYMYS, S);
-      var e = {name: sessName, lvl: "Y" + mysDayNo(), n: res.st, score: pts, ms: res.ms, ts: Date.now()};
+      var e = {name: sessName, lvl: "Y" + day, n: res.st, score: pts, ms: res.ms, ts: Date.now()};
       if (pts > 0){res.entry = e; S.lastRes = res; objSet(KEYMYS, S)}
       if (pts > 0){var loc = load(); loc.push(e); saveArr(KEY, loc.slice(-300)); if (DB_URL) postScore(e)}
     }
     mysShowEnd(false);
   }
   function mysCountdown(){
-    var now = new Date(), nx = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1), ms = nx - now;
+    var now = Date.now(), mid = (mysDayNo() + 1) * 864e5, nx = mid - (berlinWall(now) - now);
+    nx = mid - (berlinWall(nx) - nx); /* Zeitumstellung */
+    var ms = Math.max(0, nx - now);
     return _t("in ") + Math.floor(ms / 36e5) + _t(" Std. ") + Math.floor(ms % 36e5 / 6e4) + _t(" Min.");
   }
   function mysRows(list, me){
