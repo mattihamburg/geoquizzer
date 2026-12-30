@@ -1610,13 +1610,27 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     });
     tq.built = true;
   }
+  /* tq.all = Einstellung „Alle Länder“, tq.run = gilt für die laufende Runde (Üben ist immer ohne) */
+  function tqPool(reg, all){
+    return FLAGS.filter(function(f){
+      if (!MAPD.paths[f.code] && !((all || reg > 0) && MAPD.dots[f.code])) return false;
+      return reg === 0 || f.c === ["", "eu", "as", "af", "na", "sa", "oc"][reg];
+    });
+  }
+  function tqKey(all){return tq.reg + (all ? "a" : "")}
   function tqShowBest(){
-    var b = tqStats().best[tq.reg];
-    $("tqBest").textContent = b == null ? _t("Noch keine Runde in dieser Region") : _t("Beste Runde hier: ") + b + "/10";
+    var b = tqStats().best[tqKey(tq.all)], n = tqPool(tq.reg, true).length;
+    $("tqBest").textContent = b == null ? _t("Noch keine Runde in dieser Region") : _t("Beste Runde hier: ") + b + "/" + (tq.all ? n : 10);
+    $("tqAmount").innerHTML = "";
+    [[false, _t("10 Länder")], [true, _t("Alle ") + n + " " + _n("Länder")]].forEach(function(o){
+      var b = document.createElement("button"); b.type = "button"; b.textContent = o[1]; b.setAttribute("aria-pressed", String(o[0] === tq.all));
+      b.addEventListener("click", function(){tq.all = o[0]; tqShowBest()}); $("tqAmount").appendChild(b);
+    });
+    $("tqInfo").textContent = tq.all ? _t("Schreib alle Länder der Region auf, die dir einfallen. Jedes richtige Land wird auf der Karte grün.") : _t("10 Länder sind auf der Karte markiert. Schreib ihre Namen aus.");
   }
   function tqView(id){FLOW_TQ.view(id)}
   function tqOpen(){
-    tqBuild(); tq.reg = 0;
+    tqBuild(); tq.reg = 0; tq.all = false;
     $("tqRegs").querySelectorAll("button").forEach(function(x, i){x.setAttribute("aria-pressed", String(i === 0))});
     tqShowBest(); FLOW_TQ.open(); show("tqScreen");
   }
@@ -1624,11 +1638,8 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   function tqStart(){
     var nm = $("tqName").value.replace(/\s+/g, " ").trim(); if (!nm) return;
     sessName = nm; try{ localStorage.setItem("flaggen-name", nm) }catch(e){}
-    var pool = FLAGS.filter(function(f){
-      if (!MAPD.paths[f.code] && !(tq.reg > 0 && MAPD.dots[f.code])) return false;
-      return tq.reg === 0 || f.c === ["", "eu", "as", "af", "na", "sa", "oc"][tq.reg];
-    });
-    tq.t = shuf(tq.prac ? pracList("flaggen-falsch-tq") : pool).slice(0, 10); tq.found = {}; tq.over = false;
+    tq.run = !!tq.all && !tq.prac;
+    tq.t = tq.run ? tqPool(tq.reg, true) : shuf(tq.prac ? pracList("flaggen-falsch-tq") : tqPool(tq.reg, false)).slice(0, 10); tq.found = {}; tq.over = false;
     if (!tq.t.length){tqView("tqStart"); return}
     var asp = WIDE.matches ? wideAsp() : qAsp(tq.reg === 0, 560);
     tq.asp = asp; $("tqSvg").style.aspectRatio = String(asp);
@@ -1642,7 +1653,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       tq.vb = {x: Math.max(0, Math.min(MAPD.W - w, cx - w / 2)), y: Math.max(0, Math.min(MAPD.H - h, cy - h / 2)), w: w, h: h};
     }
     $("tqSvg").querySelectorAll("[data-c]").forEach(function(e){e.classList.remove("tqt"); e.classList.remove("tqf"); e.classList.remove("tqm")});
-    tq.t.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.add("tqt")})});
+    if (!tq.run) tq.t.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.add("tqt")})});
     $("tqFound").innerHTML = ""; $("tqIn").value = ""; $("tqFb").textContent = ""; $("tqFb").className = "mqfb";
     tqApplyVB(); tqCount();
     tq.t0 = Date.now(); clearInterval(tq.tick); if (!tq.prac) zaehle("tq");
@@ -1663,21 +1674,21 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       touchStreak();
       tq.found[hit.code] = 1;
       $("tqSvg").querySelectorAll('[data-c="' + hit.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.add("tqf")});
-      var c = document.createElement("span"); c.textContent = hit.name; $("tqFound").appendChild(c);
+      var c = document.createElement("span"); c.textContent = hit.name; if (tq.run) $("tqFound").insertBefore(c, $("tqFound").firstChild); else $("tqFound").appendChild(c);
       $("tqIn").value = ""; $("tqFb").textContent = _t("Richtig: ") + hit.name; $("tqFb").className = "mqfb ok";
       tqCount();
       if (Object.keys(tq.found).length === tq.t.length) tqFinish();
     } else if (force){
       var dup = tq.t.some(function(f){return tq.found[f.code] && tqMatch(f, inp)}), other = dup ? null : tqLand(inp);
       if (other) $("tqIn").value = "";
-      $("tqFb").textContent = dup ? _t("Das hast du schon.") : other ? other.name + _t(" ist hier nicht markiert.") : _t("Dieses Land kenne ich nicht. Ist es richtig geschrieben?");
+      $("tqFb").textContent = dup ? _t("Das hast du schon.") : other ? other.name + (tq.run ? _t(" liegt außerhalb der Region.") : _t(" ist hier nicht markiert.")) : _t("Dieses Land kenne ich nicht. Ist es richtig geschrieben?");
       $("tqFb").className = "mqfb bad";
       var i = $("tqIn"); i.classList.remove("shake"); void i.offsetWidth; i.classList.add("shake");
     }
   }
   function tqRows(list, me){
     var ol = $("tqRows"); ol.innerHTML = "";
-    var key = "T" + tq.reg, l = sortBoard(list.filter(function(e){return e.lvl === key}));
+    var key = "T" + tqKey(tq.run), l = sortBoard(list.filter(function(e){return e.lvl === key}));
     if (!l.length){var d = document.createElement("li"); d.className = "empty"; d.textContent = _t("Hier ist noch niemand eingetragen."); ol.appendChild(d); return}
     var meIdx = -1;
     l.forEach(function(e, i){if (me && e.ts === me.ts && e.name === me.name) meIdx = i});
@@ -1687,6 +1698,12 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
       ol.appendChild(rowEl(meIdx + 1, l[meIdx], true));
     }
   }
+  function tqAllShow(open){
+    $("tqMiss").classList.toggle("hidden", !open); $("tqAllHint").classList.toggle("hidden", !open || !tq.run);
+    $("tqAllTog").setAttribute("aria-expanded", String(open));
+    $("tqAllTog").querySelector("span").textContent = open ? _t("Länder ausblenden") : _t("Alle ") + tq.t.length + " " + _n("Länder") + _t(" anzeigen");
+  }
+  $("tqAllTog").addEventListener("click", function(){tqAllShow($("tqAllTog").getAttribute("aria-expanded") !== "true")});
   function tqFinish(){
     if (tq.over) return;
     tq.over = true; clearInterval(tq.tick);
@@ -1694,21 +1711,27 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     var n = Object.keys(tq.found).length, S = tqStats(), el = Date.now() - tq.t0, all = n === tq.t.length;
     if (!tq.prac){
       S.games = (S.games || 0) + 1; S.ok = (S.ok || 0) + n; S.total = (S.total || 0) + tq.t.length;
-      var prev = S.best[tq.reg]; if (prev == null || n > prev) S.best[tq.reg] = n;
+      var bk = tqKey(tq.run), prev = S.best[bk]; if (prev == null || n > prev) S.best[bk] = n;
       objSet(KEYTQ, S);
     }
     var miss = tq.t.filter(function(f){return !tq.found[f.code]});
-    var tw = loadArr("flaggen-falsch-tq"); tq.t.forEach(function(f){var i = tw.indexOf(f.code); if (tq.found[f.code]){if (i >= 0) tw.splice(i, 1)} else if (i < 0) tw.push(f.code)}); saveArr("flaggen-falsch-tq", tw);
+    var tw = loadArr("flaggen-falsch-tq"); tq.t.forEach(function(f){var i = tw.indexOf(f.code); if (tq.found[f.code]){if (i >= 0) tw.splice(i, 1)} else if (i < 0 && !tq.run) tw.push(f.code)}); saveArr("flaggen-falsch-tq", tw);
     miss.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.add("tqm")})});
     $("tqRes").textContent = n + "/" + tq.t.length;
-    $("tqResReg").textContent = MAPREG[tq.reg][0]; $("tqResTime").textContent = tqFmt(el); $("tqResBest").textContent = S.best[tq.reg] + "/10";
-    $("tqMissBox").classList.toggle("hidden", miss.length === 0);
+    $("tqResReg").textContent = MAPREG[tq.reg][0]; $("tqResTime").textContent = tqFmt(el); $("tqResBest").textContent = S.best[tqKey(tq.run)] + "/" + (tq.run ? tq.t.length : 10);
+    /* 10 Länder: nur die fehlenden. Alle Länder: aufklappbare Liste mit allen, grün = gewusst, rot = gefehlt */
+    $("tqMissBox").classList.toggle("hidden", miss.length === 0 && !tq.run);
+    $("tqMissT").classList.toggle("hidden", tq.run); $("tqAllTog").classList.toggle("hidden", !tq.run);
     $("tqMiss").innerHTML = "";
-    miss.forEach(function(f){var c = document.createElement("span"); c.className = "miss"; c.textContent = f.name; $("tqMiss").appendChild(c)});
-    $("tqBoardT").textContent = _t("Bestenliste – ") + MAPREG[tq.reg][0];
+    (tq.run ? tq.t.slice().sort(function(a, b){return a.name.localeCompare(b.name, LANG)}) : miss).forEach(function(f){
+      var c = document.createElement("span"), ok = !!tq.found[f.code]; if (!ok) c.className = "miss";
+      c.textContent = f.name; if (tq.run) c.setAttribute("aria-label", f.name + ": " + (ok ? _t("gewusst") : _t("gefehlt"))); $("tqMiss").appendChild(c);
+    });
+    tqAllShow(!tq.run);
+    $("tqBoardT").textContent = _t("Bestenliste – ") + MAPREG[tq.reg][0] + (tq.run ? ", " + _t("alle Länder") : "");
     var entry2 = null;
     if (n > 0 && !tq.prac){
-      entry2 = {name: sessName, lvl: "T" + tq.reg, n: tq.t.length, score: n, ms: el, ts: Date.now()};
+      entry2 = {name: sessName, lvl: "T" + tqKey(tq.run), n: tq.t.length, score: n, ms: el, ts: Date.now()};
       var loc = load(); loc.push(entry2); saveArr(KEY, loc.slice(-300));
     }
     pracEnd("tq", "flaggen-falsch-tq", !!tq.prac);
@@ -2126,7 +2149,7 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   }
   function regOpts(){return MAPREG.slice(0, 7).map(function(r, i){return [i, r[0]]})}
   var FLOW_MQ = gFlow("mq", {title: "Karten-Quiz", wrongKey: "flaggen-falsch-mq", filters: [{label: "Region", opts: regOpts, cur: function(){return 0}}], key: function(v){return "M" + v[0]}, practice: function(){mq.prac = true; mq.reg = 0; mqStart()}});
-  var FLOW_TQ = gFlow("tq", {title: "Länder-Quiz", wrongKey: "flaggen-falsch-tq", filters: [{label: "Region", opts: regOpts, cur: function(){return 0}}], key: function(v){return "T" + v[0]}, practice: function(){tq.prac = true; tq.reg = 0; tqStart()}});
+  var FLOW_TQ = gFlow("tq", {title: "Länder-Quiz", wrongKey: "flaggen-falsch-tq", filters: [{label: "Region", opts: regOpts, cur: function(){return 0}}, {label: "Anzahl", opts: function(){return [["", _t("10 Länder")], ["a", _t("Alle Länder")]]}, cur: function(){return ""}}], key: function(v){return "T" + v[0] + v[1]}, practice: function(){tq.prac = true; tq.reg = 0; tqStart()}});
   var FLOW_KQ = gFlow("kq", {title: "Länder-Kette", pts: true, filters: [
     {label: "Region", opts: function(){return MAPREG.slice(0, 6).map(function(r, i){return [i, r[0]]})}, cur: function(){return kq.reg}},
     {label: "Schwierigkeit", opts: function(){return [[1, _t("Leicht")], [2, _t("Mittel")], [3, _t("Schwer")]]}, cur: function(){return kq.diff}},
