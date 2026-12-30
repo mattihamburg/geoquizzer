@@ -1699,9 +1699,9 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     }
   }
   function tqAllShow(open){
-    $("tqMiss").classList.toggle("hidden", !open); $("tqAllHint").classList.toggle("hidden", !open || !tq.run);
+    var n = $("tqMiss").children.length; $("tqMiss").classList.toggle("hidden", !open);
     $("tqAllTog").setAttribute("aria-expanded", String(open));
-    $("tqAllTog").querySelector("span").textContent = open ? _t("Länder ausblenden") : _t("Alle ") + tq.t.length + " " + _n("Länder") + _t(" anzeigen");
+    $("tqAllTog").querySelector("span").textContent = open ? _t("Fehlende Länder ausblenden") : n === 1 ? _t("1 fehlendes Land anzeigen") : n + _t(" fehlende Länder anzeigen");
   }
   $("tqAllTog").addEventListener("click", function(){tqAllShow($("tqAllTog").getAttribute("aria-expanded") !== "true")});
   function tqFinish(){
@@ -1719,14 +1719,12 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
     miss.forEach(function(f){$("tqSvg").querySelectorAll('[data-c="' + f.code + '"]').forEach(function(e){e.classList.remove("tqt"); e.classList.add("tqm")})});
     $("tqRes").textContent = n + "/" + tq.t.length;
     $("tqResReg").textContent = MAPREG[tq.reg][0]; $("tqResTime").textContent = tqFmt(el); $("tqResBest").textContent = S.best[tqKey(tq.run)] + "/" + (tq.run ? tq.t.length : 10);
-    /* 10 Länder: nur die fehlenden. Alle Länder: aufklappbare Liste mit allen, grün = gewusst, rot = gefehlt */
-    $("tqMissBox").classList.toggle("hidden", miss.length === 0 && !tq.run);
+    /* fehlende Länder; bei „Alle Länder“ von A bis Z und zum Aufklappen */
+    $("tqMissBox").classList.toggle("hidden", miss.length === 0);
     $("tqMissT").classList.toggle("hidden", tq.run); $("tqAllTog").classList.toggle("hidden", !tq.run);
+    if (tq.run) miss.sort(function(a, b){return a.name.localeCompare(b.name, LANG)});
     $("tqMiss").innerHTML = "";
-    (tq.run ? tq.t.slice().sort(function(a, b){return a.name.localeCompare(b.name, LANG)}) : miss).forEach(function(f){
-      var c = document.createElement("span"), ok = !!tq.found[f.code]; if (!ok) c.className = "miss";
-      c.textContent = f.name; if (tq.run) c.setAttribute("aria-label", f.name + ": " + (ok ? _t("gewusst") : _t("gefehlt"))); $("tqMiss").appendChild(c);
-    });
+    miss.forEach(function(f){var c = document.createElement("span"); c.className = "miss"; c.textContent = f.name; $("tqMiss").appendChild(c)});
     tqAllShow(!tq.run);
     $("tqBoardT").textContent = _t("Bestenliste – ") + MAPREG[tq.reg][0] + (tq.run ? ", " + _t("alle Länder") : "");
     var entry2 = null;
@@ -1752,7 +1750,6 @@ if (LANG === "en") FLAGS.forEach(function(f){f.name = f.ne; if (f.cap) f.cap = f
   $("modeTq").addEventListener("click", tqOpen);
     $("tqGo").addEventListener("click", function(){tq.prac = false; tqStart()});
   $("tqGive").addEventListener("click", tqFinish);
-  $("tqCancel").addEventListener("click", function(){tq.over = true; clearInterval(tq.tick); tqView(tq.prac ? "tqStart" : "tqSetup"); tqShowBest()});
   $("tqAgain").addEventListener("click", tqStart);
   $("tqMenu").addEventListener("click", function(){show("home")});
   $("tqIn").addEventListener("input", function(){tqCheck(false)});

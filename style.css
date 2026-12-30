@@ -307,7 +307,6 @@ button,input,select{font-family:inherit;color:inherit}
 .allrow.hidden{display:none}
 .allrow svg{flex:none;transition:transform .2s}
 .allrow[aria-expanded="true"] svg{transform:rotate(180deg)}
-.mapnote{font-size:14px;font-weight:600;color:var(--muted)}
 #tqFound{max-height:min(34vh,260px);overflow-y:auto}
 .tqchips span{background:rgba(46,158,94,.18);color:var(--ok-ink);font-weight:800;font-size:14px;padding:6px 12px;border-radius:999px}
 .tqchips span.miss{background:rgba(214,69,69,.16);color:var(--bad-ink)}
